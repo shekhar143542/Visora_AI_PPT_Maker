@@ -105,6 +105,34 @@ export const writeOneSlide = async (request: string, deckTitle: string, titles: 
   return normalizeSpec(out.slide ?? out);
 };
 
+/** Hide a template's example figures, so the AI cannot pass them off as the user's. "Q1" and "Week 4" stay. */
+export const maskNumbers = <T,>(value: T): T => {
+  if (typeof value === "string")
+    return value.replace(/\d[\d,.]*\d|\d(?=\s?[%xKMBh]\b|\s?%)|(?<=[$€£₹])\d/g, "00") as T;
+  if (typeof value === "number") return 0 as T;
+  if (Array.isArray(value)) return value.map(maskNumbers) as T;
+  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, k === "layout" || k === "type" ? v : maskNumbers(v)])) as T;
+  return value;
+};
+
+/** Rewrite a template for the user's own topic. Layouts and pictures stay as designed. */
+export const personaliseSpecs = async (specs: SlideSpec[], templateName: string, topic: string): Promise<SlideSpec[]> => {
+  const plain = specs.map(({ image: _image, imagePrompt: _prompt, items, ...s }) => ({ ...s, items: items?.map(({ image: _i, imagePrompt: _p, ...i }) => i) }));
+  const out = await jsonCall(
+    `You adapt a presentation template to a user's topic. You get the template's slides as JSON and return {"slides": [...]} with exactly the same number of slides, in the same order, each with the same "layout" and the same fields. Replace all wording with specific content about the topic. Keep a similar length for every text and the same number of items, so it still fits the design. Use numbers from the user when given. Numbers shown as 00 or 0 are blanks. Fill one in only when the user gave that figure or it follows directly from the user's figures by simple arithmetic. Otherwise leave it as 00, and leave chart values at 0. Change the labels to what the user can fill in. Name the topic in the first slide's title. Never invent facts, names or quotes; for a quote slide write a short original statement and use "Key message" as the author. Add "notes" with 1-2 sentences for the speaker.\n\n${ONE}`,
+    `Template: ${templateName}\nTopic and details from the user: ${topic}\n\nSlides:\n${JSON.stringify(maskNumbers(plain))}`, 9000
+  );
+  if (!Array.isArray(out.slides) || out.slides.length !== specs.length) throw new Error("The AI did not return any slides.");
+  return out.slides.map((raw, i) => {
+    const s = normalizeSpec(raw);
+    const was = specs[i];
+    // No data from the user: show the example chart, clearly labelled as one.
+    if (s.chart && s.chart.series.every((x) => x.values.every((v) => v === 0)) && was.chart) s.chart = { ...was.chart, origin: "sample" };
+    else if (s.chart) s.chart = { ...s.chart, series: s.chart.series.filter((x) => x.values.some((v) => v !== 0)) };
+    return { ...s, image: was.image, items: s.items?.map((it, k) => ({ ...it, image: was.items?.[k]?.image })) };
+  });
+};
+
 /** Edit several texts at once, so a slide keeps its design while its words change. */
 export const rewriteTexts = async (texts: string[], instruction: string): Promise<string[]> => {
   const out = await jsonCall(

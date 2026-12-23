@@ -1,60 +1,32 @@
-'use client'
+"use client";
 
-import {
-  SidebarGroup,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem
-} from '@/components/ui/sidebar'
-import Link from 'next/link'
-import { usePathname } from 'next/navigation'
-import React from 'react'
+import React from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { SidebarGroup, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
+import { cn } from "@/lib/utils";
 
-const NavMain = ({
-  items
-}: {
-  items: {
-    title: string
-    url: string
-    icon: React.FC<React.SVGProps<SVGSVGElement>>
-    isActive?: boolean
-    items?: {
-      title: string
-      url: string
-    }[]
-  }[]
-}) => {
-  const pathname = usePathname()
+type Item = { title: string; url: string; icon: React.FC<React.SVGProps<SVGSVGElement>> };
 
+const NavMain = ({ items }: { items: Item[] }) => {
+  const pathname = usePathname();
   return (
-    <SidebarGroup className='p-0 pt-6'>
-      <SidebarMenu>
+    <SidebarGroup className="p-0">
+      <SidebarMenu className="gap-1">
         {items.map((item) => {
-          const isActive = pathname.includes(item.url)
-
+          const active = pathname === item.url || pathname.startsWith(`${item.url}/`);
           return (
             <SidebarMenuItem key={item.title}>
-              <SidebarMenuButton
-                asChild
-                tooltip={item.title}
-                className={isActive ? 'bg-muted' : ''}
-              >
-                <Link
-                  href={item.url}
-                  className={`flex items-center gap-2 text-lg ${
-                    isActive ? 'font-bold text-foreground' : ''
-                  }`}
-                >
-                  <item.icon className='text-xl' />
-                  <span>{item.title}</span>
-                </Link>
+              {active && <span aria-hidden className="absolute -left-2 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-blue-600" />}
+              <SidebarMenuButton asChild tooltip={item.title} isActive={active} className={cn("h-10 rounded-lg px-3 text-sm group-data-[collapsible=icon]:!px-2", active && "font-medium")}>
+                <Link href={item.url} aria-current={active ? "page" : undefined}><item.icon className={cn(active && "text-blue-600 dark:text-blue-400")} /><span>{item.title}</span></Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
-          )
+          );
         })}
       </SidebarMenu>
     </SidebarGroup>
-  )
-}
+  );
+};
 
-export default NavMain
+export default NavMain;

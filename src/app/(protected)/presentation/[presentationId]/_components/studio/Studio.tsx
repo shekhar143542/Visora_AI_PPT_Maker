@@ -5,6 +5,7 @@ import { Minus, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { v4 as uuid } from "uuid";
 import type { Theme } from "@/lib/types";
+import { isArt } from "@/lib/deck/artwork";
 import { getPalette } from "@/lib/deck/palette";
 import { parseText } from "@/lib/deck/data";
 import { makeChart, makeImage, makeTable, makeText } from "@/lib/deck/layouts";
@@ -238,7 +239,7 @@ export const Studio: React.FC<Props> = ({ title, theme, onTheme, onRename, onSav
 
   // Warm the browser cache so slides do not pop in while presenting.
   useEffect(() => {
-    slides.forEach((s) => s.elements.forEach((el) => { if (el.type === "image" && el.src) new Image().src = el.src; }));
+    slides.forEach((s) => s.elements.forEach((el) => { if (el.type === "image" && el.src && !isArt(el.src)) new Image().src = el.src; }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slides.length]);
 

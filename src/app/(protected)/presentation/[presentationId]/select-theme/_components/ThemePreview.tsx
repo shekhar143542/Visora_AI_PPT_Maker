@@ -9,7 +9,7 @@ import { generateLayouts } from "@/actions/chatgpt";
 import { getProjectById, saveDeck, updateTheme } from "@/actions/project";
 import { SlideView } from "@/components/deck/SlideView";
 import { getPalette } from "@/lib/deck/palette";
-import { buildPreview, outlineDeck, paintPreview, previewSpecs } from "@/lib/deck/preview";
+import { buildPreview, outlineDeck, previewSpecs } from "@/lib/deck/preview";
 import { featuredThemes } from "@/lib/deck/themes";
 import type { Theme } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -43,12 +43,11 @@ export const ThemeStudio: React.FC<{
   title: string; outlines: string[]; theme: Theme; onTheme: (t: Theme) => void; onBack: () => void;
   busy: "ai" | "outline" | null; error: string; onGenerate: () => void; onOutline: () => void;
 }> = ({ title, outlines, theme, onTheme, onBack, busy, error, onGenerate, onOutline }) => {
-  const base = useMemo(() => buildPreview(previewSpecs(title, outlines)), [title, outlines]);
-  const slides = useMemo(() => paintPreview(base, theme), [base, theme]);
+  const slides = useMemo(() => buildPreview(previewSpecs(title, outlines)), [title, outlines]);
   const [index, setIndex] = useState(0);
   const still = useReducedMotion();
   const p = getPalette(theme);
-  const go = useCallback((n: number) => setIndex((i) => (i + n + base.length) % base.length), [base.length]);
+  const go = useCallback((n: number) => setIndex((i) => (i + n + slides.length) % slides.length), [slides.length]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

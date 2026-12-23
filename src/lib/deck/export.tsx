@@ -11,6 +11,7 @@ import { chartColors } from "@/components/deck/ChartView";
 import { cleanLink, videoInfo } from "./video";
 import { SLIDE_H, SLIDE_W, type DeckColor, type DeckSlide, type ShapeKind, type TextStyle } from "./types";
 import { getPalette, resolveColor, type Palette } from "./palette";
+import { artSource } from "./artwork";
 import { isEmptyText } from "./text";
 
 export type ExportFormat = "pptx" | "pdf" | "images" | "html";
@@ -105,6 +106,15 @@ const fontName = (family?: string) => (family ?? "Arial").split(",")[0].replace(
 
 const fetchImage = async (src: string): Promise<{ data: string; w: number; h: number } | null> => {
   try {
+    if (src.startsWith("data:image/svg")) {
+      // createImageBitmap cannot read SVG.
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+      const c = Object.assign(document.createElement("canvas"), { width: img.naturalWidth * 1.5, height: img.naturalHeight * 1.5 });
+      c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+      return { data: c.toDataURL("image/png"), w: c.width, h: c.height };
+    }
     const blob = src.startsWith("data:") ? await (await fetch(src)).blob() : await (await fetch(src, { mode: "cors" })).blob();
     const bmp = await createImageBitmap(blob);
     // Re-encode: PowerPoint cannot open WebP or AVIF. Also keeps the file small.
@@ -245,7 +255,7 @@ const buildPptx = async (slides: DeckSlide[], theme: Theme, title: string, progr
         if (isEmptyText(el.paras)) out.addShape(kind as unknown as PptxGenJS.SHAPE_NAME, { ...pos, rotate, ...shape, hyperlink });
         else out.addText(textRuns(el, color, hyperlink), { ...text, ...shape, shape: kind as unknown as PptxGenJS.SHAPE_NAME, margin: 6 });
       } else if (el.type === "image") {
-        const img = el.src ? await fetchImage(el.src) : null;
+        const img = el.src ? await fetchImage(artSource(el.src, palette)) : null;
         if (!img) {
           out.addShape("rect", { ...pos, rotate, fill: { color: color("accentSoft") } });
           continue;

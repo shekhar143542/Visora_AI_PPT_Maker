@@ -5,6 +5,7 @@ import { ImageIcon, Play } from "lucide-react";
 import type { DeckElement, ImageElement, ImageFilter, TableElement, TextStyle, VideoElement } from "@/lib/deck/types";
 import { resolveColor, type Palette } from "@/lib/deck/palette";
 import { isEmptyText } from "@/lib/deck/text";
+import { artSource } from "@/lib/deck/artwork";
 import { ChartView } from "./ChartView";
 import { ICONS } from "./icons";
 import { shapePath } from "./shapes";
@@ -98,7 +99,7 @@ const ImageView: React.FC<{ el: ImageElement; palette: Palette; interactive?: bo
   }
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={el.src} alt={el.alt} draggable={false} onError={() => setFailed(true)}
+    <img src={artSource(el.src, palette)} alt={el.alt} draggable={false} onError={() => setFailed(true)}
       style={{
         width: "100%", height: "100%", objectFit: el.fit ?? "cover", display: "block",
         objectPosition: `${(el.fx ?? 0.5) * 100}% ${(el.fy ?? 0.5) * 100}%`,

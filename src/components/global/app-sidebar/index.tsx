@@ -1,57 +1,30 @@
-'use client'
+"use client";
 
-import { Project, User } from '@prisma/client'
-import {
-  Sidebar,
-  SidebarContent,
-  SidebarFooter,
-  SidebarHeader,
-  SidebarMenuButton,
-} from "@/components/ui/sidebar"
-import React from 'react'
-import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
-import NavMain from './nav-main'
-import { data } from '@/lib/constants'
-import RecentOpen from './recent-open' // Typo fixed here: RecenetOpen → RecentOpen
-import NavFooter from './nav-footer'
+import React from "react";
+import Link from "next/link";
+import Image from "next/image";
+import type { User } from "@/generated/prisma";
+import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader } from "@/components/ui/sidebar";
+import { data } from "@/lib/constants";
+import type { ProjectName } from "@/components/dashboard/CommandSearch";
+import NavMain from "./nav-main";
+import RecentOpen from "./recent-open";
+import NavFooter from "./nav-footer";
 
-const AppSidebar = ({
-  recentProjects,
-  user,
-  ...props
-}: {
-  recentProjects: Project[]
-} & {
-  user: User
-} & React.ComponentProps<typeof Sidebar>) => {
-  return (
-    <div>
-      <Sidebar
-        collapsible="icon"
-        className="max-w-[212px] bg-background-90 overflow-x-hidden"
-        {...props}
-      >
-        <SidebarHeader className="pt-6 px-3 pb-0">
-          <SidebarMenuButton size="lg" className="flex items-center space-x-0.7 data-[state=open]:text-sidebar-accent-foreground">
-            <Avatar className="h-10 w-10 rounded-full">
-              <AvatarImage src="/visora.png" alt="visora_ai-logo" />
-              <AvatarFallback className="rounded-lg">VI</AvatarFallback>
-            </Avatar>
-            <span className="text-primary text-2xl font-semibold">Visora</span>
-          </SidebarMenuButton>
-        </SidebarHeader>
+const AppSidebar = ({ recentProjects, user, ...props }: { recentProjects: ProjectName[]; user: User } & React.ComponentProps<typeof Sidebar>) => (
+  <Sidebar collapsible="icon" className="border-r" {...props}>
+    <SidebarHeader className="h-16 justify-center px-3 group-data-[collapsible=icon]:px-2">
+      <Link href="/dashboard" className="flex items-center gap-2.5 rounded-lg" aria-label="Visora home">
+        <span className="relative h-8 w-8 shrink-0 overflow-hidden rounded-xl bg-gradient-to-br from-blue-500 to-violet-600 shadow-md shadow-blue-600/25"><Image src="/visora.png" alt="" fill sizes="32px" className="object-cover" /></span>
+        <span className="text-lg font-semibold tracking-tight group-data-[collapsible=icon]:hidden">Visora</span>
+      </Link>
+    </SidebarHeader>
+    <SidebarContent className="gap-5 px-2 pt-3">
+      <NavMain items={data.navMain} />
+      <RecentOpen recentProjects={recentProjects.slice(0, 5)} />
+    </SidebarContent>
+    <SidebarFooter className="border-t p-2"><NavFooter prismaUser={user} /></SidebarFooter>
+  </Sidebar>
+);
 
-        <SidebarContent className="px-2 mt-10 gap-y-6">
-          <NavMain items={data.navMain} />
-          <RecentOpen recentProjects={recentProjects} />
-        </SidebarContent>
-
-        <SidebarFooter>
-          <NavFooter prismaUser={user} />
-        </SidebarFooter>
-      </Sidebar>
-    </div>
-  )
-}
-
-export default AppSidebar
+export default AppSidebar;

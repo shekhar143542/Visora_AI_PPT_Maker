@@ -304,7 +304,7 @@ export const Canvas: React.FC<Props> = ({ theme, zoom, onScale, onReplaceImage, 
             {slide.elements.map((el) => el.type === "chart" && el.origin ? (
               <button key={el.id} type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => onEditChart(el.id)}
                 className="flex items-center gap-1 rounded-full bg-amber-400 font-semibold text-black shadow-md hover:bg-amber-300"
-                style={{ position: "absolute", left: el.x + el.w, top: el.y + 4 * px, transform: "translate(-100%, 0)", fontSize: 12 * px, padding: `${4 * px}px ${10 * px}px`, gap: 5 * px }}>
+                style={{ position: "absolute", left: el.x + el.w, top: el.y, transform: "translate(-100%, -100%)", fontSize: 12 * px, padding: `${4 * px}px ${10 * px}px`, gap: 5 * px }}>
                 <PencilLine size={12 * px} />{el.origin === "sample" ? "Sample data. Add yours" : "Numbers from AI. Check them"}
               </button>
             ) : null)}

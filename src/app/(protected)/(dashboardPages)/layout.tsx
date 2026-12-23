@@ -1,36 +1,24 @@
-import { onAuthenticateUser } from '@/actions/user';
-import { Sidebar } from 'lucide-react';
-import { redirect } from 'next/navigation';
-import React from 'react'
-import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
-import AppSidebar from '@/components/global/app-sidebar';
-import { getRecentProjects } from '@/actions/project';
-import UpperInfoBar from '@/components/global/upper-info-bar';
+import React from "react";
+import { redirect } from "next/navigation";
+import { onAuthenticateUser } from "@/actions/user";
+import { getRecentProjects } from "@/actions/project";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import AppSidebar from "@/components/global/app-sidebar";
+import UpperInfoBar from "@/components/global/upper-info-bar";
 
-type Props = {
-    children: React.ReactNode
-}
-
-const layout = async ({children}: Props) => {
-
-    const recentProjects = await getRecentProjects();
-
-    const checkUser = await onAuthenticateUser();
-
-    if(!checkUser.user){
-         redirect('/sign-in')
-    }
+const layout = async ({ children }: { children: React.ReactNode }) => {
+  const { user } = await onAuthenticateUser();
+  if (!user) redirect("/sign-in");
+  const projects = ((await getRecentProjects()).data ?? []).map(({ id, title }) => ({ id, title }));
   return (
-    <div>
-      <SidebarProvider>
-      <AppSidebar user={checkUser.user} recentProjects={recentProjects.data || []} />
-    <SidebarInset>
-      <UpperInfoBar user={checkUser.user}/>
-      <div className='p-4'> {children}</div>
-    </SidebarInset>
+    <SidebarProvider style={{ "--sidebar-width": "15.5rem" } as React.CSSProperties}>
+      <AppSidebar user={user} recentProjects={projects} />
+      <SidebarInset className="min-w-0">
+        <UpperInfoBar projects={projects} canCreate={!!user.subscription} />
+        <div className="mx-auto w-full max-w-[1480px] px-4 py-6 lg:px-8 lg:py-8">{children}</div>
+      </SidebarInset>
     </SidebarProvider>
-    </div>
-  )
-}
+  );
+};
 
-export default layout
+export default layout;

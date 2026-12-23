@@ -1,54 +1,34 @@
-'use client'
+"use client";
 
-import React from 'react'
-import { User } from '@prisma/client'
-import { SidebarTrigger } from '@/components/ui/sidebar'
-import { Separator } from '@radix-ui/react-separator'
-import SearchBar from './upper-info-searchbar'
-import ThemeSwitcher from '../mode-toggle'
-import { Button } from '@/components/ui/button'
-import { Upload } from 'lucide-react'
-import ImportModal from '@/components/import/ImportModal'
-import NewProjectButton from './new-project-button'
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { useTheme } from "next-themes";
+import { Moon, Plus, Sun, Upload } from "lucide-react";
+import { SidebarTrigger } from "@/components/ui/sidebar";
+import { Button } from "@/components/ui/button";
+import ImportModal from "@/components/import/ImportModal";
+import { CommandSearch, type ProjectName } from "@/components/dashboard/CommandSearch";
 
-type Props = {
-  user: User
-  // children?: React.ReactNode
-}
-
-const UpperInfoBar = ({ user }: Props) => {
+const UpperInfoBar = ({ projects, canCreate }: { projects: ProjectName[]; canCreate: boolean }) => {
+  const { resolvedTheme, setTheme } = useTheme();
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
+  const dark = resolvedTheme !== "light";
   return (
-    <header className='sticky top-0 z-[10] flex shrink-0 flex-wrap items-center gap-2 
-    bg-background p-4 justify-between'>
-      <SidebarTrigger className='-ml-1' />
-      <Separator orientation='vertical' className='mr-2 h-4' />
-
-      <div className='w-full max-w-[95%] flex items-center justify-between gap-6 flex-wrap'>
-        {/* Left side: Search and Theme Switch */}
-        <div className='flex items-center gap-4 flex-1 min-w-[300px]'>
-          <SearchBar />
-          <ThemeSwitcher />
-        </div>
-
-        {/* Right side: Buttons */}
-        <div className='flex items-center gap-3 justify-end mr-2'>
-          <ImportModal>
-            <Button
-              className='bg-primary-80/90 hover:bg-primary-80/80 text-primary font-semibold rounded-lg shadow-sm border border-primary-80/50 
-              flex gap-2 items-center transition-colors'
-            >
-              <Upload size={16} />
-              Import
-            </Button>
-          </ImportModal>
-
-          <div className='ml-2'>
-            <NewProjectButton user={user} />
-          </div>
-        </div>
+    <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 border-b bg-background/95 px-4 backdrop-blur-xl lg:px-8">
+      <SidebarTrigger className="-ml-1" />
+      <CommandSearch projects={projects} />
+      <div className="ml-auto flex shrink-0 items-center gap-2">
+        <Button variant="ghost" size="icon" className="rounded-xl" aria-label={ready && dark ? "Switch to light mode" : "Switch to dark mode"} onClick={() => setTheme(dark ? "light" : "dark")}>
+          {ready && (dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />)}
+        </Button>
+        <ImportModal><Button variant="outline" className="hidden gap-2 rounded-xl md:inline-flex"><Upload className="h-4 w-4" />Import</Button></ImportModal>
+        {canCreate
+          ? <Button asChild className="gap-2 rounded-xl bg-blue-600 text-white hover:bg-blue-700"><Link href="/create-page"><Plus className="h-4 w-4" /><span className="hidden sm:inline">New presentation</span></Link></Button>
+          : <Button disabled className="gap-2 rounded-xl"><Plus className="h-4 w-4" /><span className="hidden sm:inline">New presentation</span></Button>}
       </div>
     </header>
-  )
-}
+  );
+};
 
-export default UpperInfoBar
+export default UpperInfoBar;

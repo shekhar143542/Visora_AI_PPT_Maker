@@ -70,7 +70,9 @@ export const getRecentProjects = async () => {
             orderBy: {
                 updatedAt: 'desc'
             },
-            take: 4,
+            // The sidebar and search only need names, not whole slide decks.
+            select: { id: true, title: true, updatedAt: true },
+            take: 200,
         });
         
         if (projects.length === 0) {
@@ -110,6 +112,7 @@ export const recoverProject = async (projectId: string) => {
         const updatedProject = await client.project.update({
             where: {
                 id:projectId,
+                userId: checkUser.user.id,
             },
 
             data: {
@@ -155,6 +158,7 @@ export const deleteProject = async (projectId: string) => {
         const updatedProject = await client.project.update({
             where: {
                 id:projectId,
+                userId: checkUser.user.id,
             },
 
             data: {
@@ -384,6 +388,50 @@ export const renameProject = async (projectId: string, title: string) => {
       data: { title: name },
     });
     return count ? { status: 200 } : { status: 404, error: "Presentation not found." };
+  } catch (error) {
+    console.error("🔴 ERROR", error);
+    return { status: 500, error: "Internal server error" };
+  }
+};
+
+export const getDeletedProjects = async () => {
+  try {
+    const checkUser = await onAuthenticateUser();
+    if (!checkUser.user) return { status: 403, data: [] };
+    const data = await client.project.findMany({ where: { userId: checkUser.user.id, isDeleted: true }, orderBy: { updatedAt: "desc" } });
+    return { status: 200, data };
+  } catch (error) {
+    console.error("🔴 ERROR", error);
+    return { status: 500, data: [] };
+  }
+};
+
+/** Only works on presentations that are already in the trash. */
+export const deleteForever = async (projectId: string) => {
+  try {
+    const checkUser = await onAuthenticateUser();
+    if (!checkUser.user) return { status: 403, error: "Please sign in again." };
+    const { count } = await client.project.deleteMany({ where: { id: projectId, userId: checkUser.user.id, isDeleted: true } });
+    return count ? { status: 200 } : { status: 404, error: "Presentation not found." };
+  } catch (error) {
+    console.error("🔴 ERROR", error);
+    return { status: 500, error: "Internal server error" };
+  }
+};
+
+export const duplicateProject = async (projectId: string) => {
+  try {
+    const checkUser = await onAuthenticateUser();
+    if (!checkUser.user) return { status: 403, error: "Please sign in again." };
+    const from = await client.project.findFirst({ where: { id: projectId, userId: checkUser.user.id } });
+    if (!from) return { status: 404, error: "Presentation not found." };
+    const copy = await client.project.create({
+      data: {
+        title: `${from.title} (copy)`.slice(0, 200), userId: checkUser.user.id, outlines: from.outlines, themeName: from.themeName, source: from.source,
+        ...(from.slides !== null && { slides: from.slides }),
+      },
+    });
+    return { status: 200, id: copy.id };
   } catch (error) {
     console.error("🔴 ERROR", error);
     return { status: 500, error: "Internal server error" };
