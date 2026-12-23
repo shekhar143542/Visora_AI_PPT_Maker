@@ -99,6 +99,13 @@ export interface Theme {
   sidebarColor?: string;
   navbarColor?: string;
   type: 'light' | 'dark';
+  /** Used by text whose font is "heading". Falls back to fontFamily. */
+  headingFont?: string;
+  headingWeight?: number;
+  /** Evens out fonts that run wider than the rest. */
+  headingScale?: number;
+  cardColor?: string;
+  mood?: string;
 }
 
 

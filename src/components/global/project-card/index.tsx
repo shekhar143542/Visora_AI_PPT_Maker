@@ -1,7 +1,7 @@
 'use client';
 
-import { itemVariants, themes } from '@/lib/constants';
-import { useSlideStore } from '@/store/useSlideStore';
+import { itemVariants } from '@/lib/constants';
+import { themeByName } from '@/lib/deck/themes';
 import { JsonValue } from '@prisma/client/runtime/library';
 import { motion } from 'framer-motion';
 import { useRouter } from 'next/navigation';
@@ -12,7 +12,7 @@ import AlertDialougBox from '../aler-dialog';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { deleteProject, recoverProject } from '@/actions/project';
-import { Upload, Sparkles } from 'lucide-react';
+import { RotateCcw, Sparkles, Trash2, Upload } from 'lucide-react';
 
 type Props = {
     projectId: string;
@@ -42,19 +42,15 @@ const ProjectCard = ({
 
     const [open, setOpen] = useState(false);
 
+    const [active, setActive] = useState(false);
+
     const router = useRouter();
 
-    const {setSlides} = useSlideStore();
-
     const handleNavigateToProject = () => {
-        // Navigate to the project page
-        // This function should be implemented to handle navigation logic
-        console.log(`Navigating to project: ${projectId}`);
-        setSlides(JSON.parse(JSON.stringify(slideData)));
         router.push(`/presentation/${projectId}`);
     }
 
-    const theme = themes.find((theme) => theme.name === themeName) || themes[0];
+    const theme = themeByName(themeName);
 
     const handleRecover = async () => {
         setLoading(true)
@@ -89,6 +85,8 @@ const ProjectCard = ({
             toast.error("Oopse!", {
                 description:"Something went wrong. Please contact support.",
             })
+        } finally {
+            setLoading(false)
         }
     }
 
@@ -125,107 +123,76 @@ const ProjectCard = ({
             toast.error("Oopse!", {
                 description:"Something went wrong. Please contact support.",
             })
+        } finally {
+            setLoading(false)
         }
     }
 
+  const slideCount = Array.isArray(slideData) ? slideData.length : 0;
+  const when = source === 'imported' && importDate ? importDate : createdAt;
+
   return (
-    <motion.div
-  variants={itemVariants}
-  className={`group w-full flex flex-col gap-y-3 rounded-xl p-3 transition-colors ${isDeleted && 'hover:bg-muted/50'}`}
->
-        <div className='relative aspect-[16/10] overflow-hidden rounded-lg cursor-pointer'
+    <motion.article
+      variants={itemVariants}
+      whileHover={{ y: -6 }}
+      transition={{ type: 'spring', stiffness: 320, damping: 26 }}
+      onHoverStart={() => setActive(true)}
+      onHoverEnd={() => setActive(false)}
+      className='group relative flex w-full flex-col overflow-hidden rounded-2xl border bg-card shadow-sm transition-shadow duration-300 hover:shadow-xl hover:shadow-black/10 dark:hover:shadow-black/50'
+    >
+      <button
+        type='button'
         onClick={handleNavigateToProject}
+        onFocus={() => setActive(true)}
+        onBlur={() => setActive(false)}
+        aria-label={`Open ${title}`}
+        className='relative block w-full overflow-hidden border-b text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500'
+      >
+        <ThumbnailPreview slides={slideData} theme={theme} title={title} playing={active} />
+        {slideCount > 0 && (
+          <span className='absolute right-2.5 top-2.5 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-medium text-white backdrop-blur-sm'>
+            {slideCount} {slideCount === 1 ? 'slide' : 'slides'}
+          </span>
+        )}
+      </button>
+
+      <div className='flex items-start justify-between gap-2 p-4'>
+        <div className='min-w-0'>
+          <h3 className='truncate text-[15px] font-semibold text-foreground' title={title}>{title}</h3>
+          <p className='mt-1 flex items-center gap-1.5 truncate text-xs text-muted-foreground' suppressHydrationWarning>
+            {source === 'imported' ? <Upload className='h-3 w-3 shrink-0' /> : <Sparkles className='h-3 w-3 shrink-0' />}
+            {source === 'imported' ? 'Imported' : 'AI generated'} · {timeAgo(when)}
+          </p>
+          {source === 'imported' && originalFileName && (
+            <p className='mt-0.5 truncate text-xs text-muted-foreground'>from {originalFileName}</p>
+          )}
+        </div>
+
+        <AlertDialougBox
+          description={isDeleted
+            ? 'This will recover your project and restore your data'
+            : 'This will delete your project and send to trash.'}
+          className={isDeleted
+            ? 'bg-green-500 text-white dark:bg-green-600 hover:bg-green-600 dark:hover:bg-green-700'
+            : 'bg-red-500 text-white dark:bg-red-600 hover:bg-red-600 dark:hover:bg-red-700'}
+          loading={loading}
+          open={open}
+          onClick={isDeleted ? handleRecover : handleDelete}
+          handleOpen={() => setOpen(!open)}
         >
-         <ThumbnailPreview 
-           theme={theme}
-         
-          slide={JSON.parse(JSON.stringify(slideData))?.[0]}
-          />  
-          
-        </div>
-        <div className='w-full'>
-            <div className='space-y-1'>
-                <div className='flex items-center gap-2'>
-                    <h3 className='font-semibold text-base text-primary line-clamp-1 flex-1'>
-                        {title}
-                    </h3>
-                    {source === 'imported' ? (
-                        <div className='flex items-center gap-1 px-2 py-1 bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 rounded-full text-xs'>
-                            <Upload className='h-3 w-3' />
-                            Imported
-                        </div>
-                    ) : (
-                        <div className='flex items-center gap-1 px-2 py-1 bg-purple-100 dark:bg-purple-900 text-purple-700 dark:text-purple-300 rounded-full text-xs'>
-                            <Sparkles className='h-3 w-3' />
-                            AI Generated
-                        </div>
-                    )}
-                </div>
-                <div className='flex w-full justify-between items-center gap-2'>
-                    <div className='flex flex-col'>
-                        <p className="text-sm text-muted-foreground dark:text-gray-400"
-                        suppressHydrationWarning
-                        >
-                            {source === 'imported' && importDate ? timeAgo(importDate) : timeAgo(createdAt)}
-                        </p>
-                        {source === 'imported' && originalFileName && (
-                            <p className="text-xs text-muted-foreground dark:text-gray-500">
-                                from {originalFileName}
-                            </p>
-                        )}
-                    </div>
-
-                    {isDeleted ? 
-                    (
-                    <AlertDialougBox description='This will recover your project and restore your
-                     data' className='bg-green-500 text-white dark:bg-green-600 hover:bg-green-600
-                     dark:hover:bg-green-700'
-                     loading={loading}
-                     open={open}
-                     onClick={handleRecover}
-                     handleOpen={ () => setOpen(!open)}
-                     ><Button
-                    size="sm"
-                    variant="ghost"
-                    className="
-                        bg-gray-200 hover:bg-gray-300 text-black
-                        dark:bg-gray-700 dark:hover:bg-gray-600 dark:text-white
-                        transition-colors duration-200
-                    "
-                    disabled={loading}
-                    >
-                    Recover
-                    </Button>
-
-             </AlertDialougBox>
-                      ) : (
-
-                         <AlertDialougBox description='This will delete your project and send to trash.'
-                          className='bg-red-500 text-white dark:bg-red-600 hover:bg-red-600
-                     dark:hover:bg-red-700'
-                     loading={loading}
-                     open={open}
-                     onClick={handleDelete}
-                     handleOpen={ () => setOpen(!open)}
-                     ><Button
-                    size="sm"
-                    variant="ghost"
-                    className="
-                        bg-gray-200 hover:bg-gray-300 text-black
-                        dark:bg-gray-700 dark:hover:bg-gray-600 dark:text-white
-                        transition-colors duration-200
-                    "
-                    disabled={loading}
-                    >
-                    Delete
-                    </Button>
-
-             </AlertDialougBox>
-                      )} 
-                </div>
-            </div>
-        </div>
-    </motion.div>
+          <Button
+            size='icon'
+            variant='ghost'
+            disabled={loading}
+            title={isDeleted ? 'Recover' : 'Delete'}
+            aria-label={`${isDeleted ? 'Recover' : 'Delete'} ${title}`}
+            className={`h-8 w-8 shrink-0 text-muted-foreground ${isDeleted ? 'hover:text-green-600' : 'hover:text-red-600'}`}
+          >
+            {isDeleted ? <RotateCcw className='h-4 w-4' /> : <Trash2 className='h-4 w-4' />}
+          </Button>
+        </AlertDialougBox>
+      </div>
+    </motion.article>
   )
 }
 

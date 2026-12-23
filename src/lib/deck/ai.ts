@@ -1,0 +1,132 @@
+import OpenAI from "openai";
+import { LAYOUTS, normalizeSpec, type SlideSpec } from "./spec";
+import { ICON_NAMES } from "./iconNames";
+
+/** Server only. The AI decides what each slide says; layouts.ts decides how it looks. */
+
+const TEXT_MODEL = "gpt-4o-2024-11-20";
+const IMAGE_MODEL = "gpt-image-2";
+const MAX_IMAGES = 6;
+
+const SYSTEM = `You are an expert presentation writer. You write the content of slides; a design system turns it into visuals.
+Return one JSON object: {"slides": [...]}. Each slide has "layout" plus only the fields that layout uses.
+
+LAYOUTS (${LAYOUTS.join(", ")})
+- title: title, subtitle, imagePrompt. The opening slide only.
+- section: title, subtitle. A chapter divider, for decks longer than 8 slides.
+- bullets: title, bullets (3-6). Set "numbered": true for ordered steps.
+- text: title, body (2-4 sentences).
+- image-left / image-right: title, body or bullets (2-4), imagePrompt.
+- image-full: title, subtitle, imagePrompt. One bold statement.
+- columns: title, items (2-3) each with title and text or bullets.
+- cards: title, items (3-6) each with title, text, icon.
+- images: title, items (2-4) each with title, text, imagePrompt.
+- stats: title, items (2-4) each with value (such as "73%"), title, text.
+- process: title, items (3-5) each with title, text. Ordered steps.
+- timeline: title, items (3-6) each with value (a date or period), title, text.
+- comparison: title, items (exactly 2) each with title, bullets.
+- quote: quote, author.
+- table: title, table (array of rows, first row is the header, at most 5 columns and 7 rows).
+- chart: title, body, chart {type: column|bar|line|area|pie|doughnut, labels: string[], series: [{name, values: number[]}]}.
+- closing: title, subtitle. The last slide only.
+
+WRITING
+- Titles state the point in at most 9 words.
+- Bullets are at most 14 words. Card and column text is 12-28 words. Be specific to the topic, never generic filler.
+- No markdown, no emoji, no placeholders such as "Lorem" or "[insert]".
+- Never invent precise statistics, quotes or sources. Use stats, chart and quote only for facts that are widely known and that you are confident about. Otherwise choose another layout.
+- Every slide has "notes": 2-3 sentences for the speaker.
+- Write in the language of the outline.
+
+DESIGN
+- Vary the layouts. Never use the same layout on two slides in a row, and use at least 5 different layouts in a deck of 7 or more.
+- Pick the layout that fits the content: steps are a process, dates are a timeline, two options are a comparison.
+- Use imagePrompt on about half of the slides, at most ${MAX_IMAGES} in total. Describe one concrete photographic scene with no text in it.
+- icon is one of: ${ICON_NAMES.join(", ")}.`;
+
+const client = () => new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+
+export const writeSlides = async (title: string, outlines: string[]): Promise<SlideSpec[]> => {
+  const completion = await client().chat.completions.create({
+    model: TEXT_MODEL,
+    response_format: { type: "json_object" },
+    temperature: 0.6,
+    max_tokens: 12000,
+    messages: [
+      { role: "system", content: SYSTEM },
+      {
+        role: "user",
+        content: `Presentation: ${title}\n\nWrite exactly ${outlines.length} slides, one for each outline item, in this order:\n${outlines.map((o, i) => `${i + 1}. ${o}`).join("\n")}`,
+      },
+    ],
+  });
+  const choice = completion.choices[0];
+  if (choice?.finish_reason === "length") throw new Error("The presentation is too long. Use fewer slides.");
+  const parsed = JSON.parse(choice?.message?.content ?? "{}") as { slides?: unknown[] };
+  if (!Array.isArray(parsed.slides) || !parsed.slides.length) throw new Error("The AI did not return any slides.");
+  const specs = parsed.slides.slice(0, outlines.length).map(normalizeSpec);
+  // One slide per outline item, even if the model skipped some at the end.
+  outlines.slice(specs.length).forEach((o) => specs.push({ layout: "text", title: o }));
+  specs.forEach((s, i) => { s.title ??= s.layout === "quote" ? undefined : outlines[i]; });
+  return specs;
+};
+
+/** Generated image links from OpenAI do not last, so every picture is copied to Uploadcare. */
+const store = async (bytes: Uint8Array, type: string): Promise<string> => {
+  const key = process.env.NEXT_PUBLIC_UPLOADCARE_PUB_KEY;
+  if (!key) throw new Error("NEXT_PUBLIC_UPLOADCARE_PUB_KEY is not set");
+  const form = new FormData();
+  form.set("UPLOADCARE_PUB_KEY", key);
+  form.set("UPLOADCARE_STORE", process.env.UPLOADCARE_STORE ?? "1");
+  form.set("file", new Blob([bytes as unknown as BlobPart], { type }), "slide.jpg");
+  const res = await fetch("https://upload.uploadcare.com/base/", { method: "POST", body: form });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data?.file) throw new Error(`Uploadcare upload failed (${res.status})`);
+  return `https://ucarecdn.com/${data.file}/`;
+};
+
+export const createImage = async (prompt: string, portrait = false): Promise<string> => {
+  const res = await fetch("https://api.openai.com/v1/images/generations", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, "Content-Type": "application/json" },
+    signal: AbortSignal.timeout(120_000),
+    body: JSON.stringify({
+      model: IMAGE_MODEL,
+      prompt: `Professional editorial photograph for a presentation slide. ${prompt.slice(0, 900)}. Natural light, clean composition, no text, no logos, no watermarks.`,
+      size: portrait ? "1024x1536" : "1536x1024",
+      quality: "low",
+      output_format: "jpeg",
+    }),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(data?.error?.message ?? `Image request failed (${res.status})`);
+  return store(Uint8Array.from(Buffer.from(data.data[0].b64_json, "base64")), "image/jpeg");
+};
+
+/** Fill in the pictures. One that fails stays empty and the slide shows a tidy placeholder. */
+export const illustrate = async (specs: SlideSpec[]) => {
+  const jobs: { prompt: string; portrait: boolean; set: (src: string) => void }[] = [];
+  specs.forEach((s) => {
+    if (s.imagePrompt && ["title", "image-left", "image-right", "image-full"].includes(s.layout))
+      jobs.push({ prompt: s.imagePrompt, portrait: s.layout !== "image-full", set: (src) => { s.image = src; } });
+    if (s.layout === "images") s.items?.forEach((i) => { if (i.imagePrompt) jobs.push({ prompt: i.imagePrompt, portrait: false, set: (src) => { i.image = src; } }); });
+  });
+  await Promise.all(jobs.slice(0, MAX_IMAGES + 2).map(async (j) => {
+    try {
+      j.set(await createImage(j.prompt, j.portrait));
+    } catch (e) {
+      console.error("Slide image failed:", e instanceof Error ? e.message : e);
+    }
+  }));
+  return specs;
+};
+
+/** A message the user can act on. */
+export const aiErrorMessage = (e: unknown): string => {
+  const { status, message = "" } = (e ?? {}) as { status?: number; message?: string };
+  if (/no credits|quota|billing/i.test(message)) return "Your OpenAI account has no credits left. Add credits at platform.openai.com, then try again.";
+  if (status === 401) return "Your OpenAI key was not accepted. Check OPENAI_API_KEY in .env.";
+  if (status === 429) return "OpenAI is busy right now. Wait a minute and try again.";
+  if (/too long|did not return/.test(message)) return message;
+  return "The AI could not finish. Please try again.";
+};

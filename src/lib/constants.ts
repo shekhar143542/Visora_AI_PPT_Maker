@@ -78,7 +78,7 @@ export const data = {
 
 export const containerVariants = {
     hidden: {opacity: 0},
-    visible: {opacity: 1, transition: {staggerChildren: 0.1}}
+    visible: {opacity: 1, transition: {staggerChildren: 0.06}}
 }
 
 export const itemVariants = {
@@ -89,7 +89,7 @@ export const itemVariants = {
         transition: {
             type: "spring",
             stiffness: 100,
-            // damping: 20
+            damping: 18,
         }as const,
     }
 }

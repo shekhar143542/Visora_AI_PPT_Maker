@@ -1,194 +1,132 @@
-import { generateLayouts } from '@/actions/chatgpt'
-import { Button } from '@/components/ui/button'
-import { Theme } from '@/lib/types'
-import { useSlideStore } from '@/store/useSlideStore'
-import { Loader2, Wand2 } from 'lucide-react'
-import { useParams, useRouter } from 'next/navigation'
-import React, { useState } from 'react'
-import { toast } from 'sonner'
-import { ScrollArea } from "@/components/ui/scroll-area"
-import { motion } from 'framer-motion'
-import { themes } from '@/lib/constants'
+"use client";
 
+import React, { useMemo, useRef, useState } from "react";
+import { motion } from "framer-motion";
+import { AlertCircle, Check, Loader2, PencilLine, Shuffle, Sparkles } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { classicThemes, featuredThemes } from "@/lib/deck/themes";
+import { getPalette } from "@/lib/deck/palette";
+import type { Theme } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+const FILTERS = ["Featured", "Light", "Dark", "Classic"] as const;
+type Filter = (typeof FILTERS)[number];
+
+const pick = (f: Filter) =>
+  f === "Featured" ? featuredThemes : f === "Classic" ? classicThemes : featuredThemes.filter((t) => t.type === f.toLowerCase());
+
+const Swatch: React.FC<{ theme: Theme; selected: boolean; onSelect: () => void }> = ({ theme, selected, onSelect }) => {
+  const p = getPalette(theme);
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={selected}
+      aria-label={theme.mood ? `${theme.name}. ${theme.mood}` : theme.name}
+      tabIndex={selected ? 0 : -1}
+      data-theme-option={theme.name}
+      onClick={onSelect}
+      className="group/theme block w-full rounded-2xl text-left outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+    >
+      <div className={cn(
+        "relative overflow-hidden rounded-xl p-2.5 shadow-sm ring-1 ring-black/10 transition duration-300 group-hover/theme:-translate-y-0.5 group-hover/theme:shadow-lg dark:ring-white/15",
+        selected && "shadow-md ring-2 ring-blue-600 dark:ring-blue-500"
+      )} style={{ background: p.gradient ?? p.bg }}>
+        <div className="rounded-lg px-3 py-3" style={{ background: p.surface, border: `1px solid ${p.border}`, fontFamily: theme.fontFamily }}>
+          <div className="truncate text-[19px] leading-tight" style={{ color: p.text, fontFamily: p.heading.font, fontWeight: p.heading.weight }}>Title</div>
+          <div className="mt-1 text-xs" style={{ color: p.muted }}>Body & <span className="underline underline-offset-2" style={{ color: p.accent }}>link</span></div>
+          <div className="mt-2.5 flex items-center gap-1.5">
+            <span className="h-2 w-9 rounded-full" style={{ background: p.accent }} />
+            <span className="h-2 w-5 rounded-full" style={{ background: p.accentSoft }} />
+          </div>
+        </div>
+        {selected && (
+          <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 500, damping: 28 }}
+            className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-blue-600 text-white shadow"><Check className="h-3 w-3" strokeWidth={3} /></motion.span>
+        )}
+      </div>
+      <div className="px-1 pt-2">
+        <div className="truncate text-[13px] font-medium text-foreground">{theme.name}</div>
+        {theme.mood && <div className="truncate text-xs text-muted-foreground">{theme.mood}</div>}
+      </div>
+    </button>
+  );
+};
 
 type Props = {
-    selectedTheme: Theme
-    themes: Theme[]
-    onThemeSelect: (theme: Theme) => void
-}
+  selected: Theme;
+  onSelect: (theme: Theme) => void;
+  busy: "ai" | "outline" | null;
+  error: string;
+  slideCount: number;
+  onGenerate: () => void;
+  onOutline: () => void;
+};
 
-const ThemePicker = ({
-    onThemeSelect,
-    selectedTheme,
-}:Props) => {
+const ThemePicker = ({ selected, onSelect, busy, error, slideCount, onGenerate, onOutline }: Props) => {
+  const [filter, setFilter] = useState<Filter>(() => (classicThemes.some((t) => t.name === selected.name) ? "Classic" : "Featured"));
+  const list = useMemo(() => pick(filter), [filter]);
+  const grid = useRef<HTMLDivElement>(null);
+  const shown = list.some((t) => t.name === selected.name);
 
-    const router = useRouter();
-
-    const params = useParams();
-    
-    const {project, setSlides, currentTheme} = useSlideStore();
-
-    const [loading, setLoading] = useState(false)
-
-    const handleGenerateLayouts = async () => {
-    setLoading(true);
-    if (!selectedTheme) {
-      toast.error(
-         "Error",
-        {description: "Please select a theme",
-            duration:2000,
-    });
-      return;
-    }
-
-    if (project?.id === "") {
-      toast.error(
-         "Error",
-        {
-        description: "Please create a project",
-      });
-      router.push("/create-page");
-      return;
-    }
-
-    try {
-        console.log(`🟢 Starting layout generation for project ${params.presentationId} with theme ${currentTheme.name}`)
-        console.log(`🟢 Project outlines:`, project?.outlines)
-        console.log(`🟢 Expected slide count: ${project?.outlines?.length || 0}`)
-        
-        const res = await generateLayouts(params.presentationId as string,
-            currentTheme.name
-        )
-
-        if(res?.status !== 200 && !res?.data){
-            throw new Error('Failed to generate layouts')
-        }
-
-        console.log(`🟢 Layout generation completed. Generated ${res.data?.length || 0} slides`)
-        console.log(`🟢 Generated slides:`, res.data)
-
-        toast.success('Success',{
-            description: `Generated ${res.data?.length || 0} slides successfully`,
-        })
-
-        router.push(`/presentation/${project?.id}`)
-        setSlides(res.data || [])
-
-    } catch (error) {
-
-        toast.error(
-         "Error",
-        {
-        description: "Failed to generate layouts",
-      });
-
-        return{
-            status:500,
-            error:'Internal server error'
-
-        }
-    }finally{
-        setLoading(false)
-    }
-}
+  const move = (e: React.KeyboardEvent) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 2, ArrowUp: -2 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const at = Math.max(0, list.findIndex((t) => t.name === selected.name));
+    const next = list[Math.max(0, Math.min(list.length - 1, at + step))];
+    onSelect(next);
+    grid.current?.querySelector<HTMLElement>(`[data-theme-option="${CSS.escape(next.name)}"]`)?.focus();
+  };
 
   return (
-    <div
-    className="w-[400px] overflow-hidden sticky top-0 h-screen flex flex-col"
-      style={{
-        backgroundColor:
-          selectedTheme.sidebarColor || selectedTheme.backgroundColor,
-        borderLeft: `1px solid ${selectedTheme.accentColor}20`,
-      }}
-    >
-      <div className="p-8 space-y-6 flex-shrink-0">
-        <div className="space-y-2">
-            <h2
-            className="text-3xl font-bold tracking-tight"
-            style={{ color: selectedTheme.accentColor }}
-          >
-            Pick a theme
-          </h2>
-          <p
-            className="text-sm"
-            style={{ color: `${selectedTheme.accentColor}80` }}
-          >
-            Choose from our curated collection or generate a custom theme
-          </p>
+    <aside className="flex w-full shrink-0 flex-col border-t bg-background lg:h-full lg:w-[400px] lg:border-l lg:border-t-0">
+      <div className="space-y-4 px-6 pb-4 pt-6">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h1 className="text-xl font-semibold tracking-tight">Pick a theme</h1>
+            <p className="mt-1 text-sm text-muted-foreground">You can change it at any time later.</p>
+          </div>
+          <Button variant="outline" size="sm" className="gap-1.5" disabled={!!busy} onClick={() => {
+            const others = list.filter((t) => t.name !== selected.name);
+            onSelect(others[Math.floor(Math.random() * others.length)]);
+          }}><Shuffle className="h-3.5 w-3.5" />Shuffle</Button>
         </div>
-        <Button
-        className="w-full h-12 text-lg font-medium shadow-lg hover:shadow-xl transition-all duration-300 "
-          style={{
-            backgroundColor: selectedTheme.accentColor,
-            color: selectedTheme.backgroundColor,
-          }}
-           onClick={handleGenerateLayouts}
-        >
-          {  loading ? (
-            <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-          ) : (
-            <Wand2 className="mr-2 h-5 w-5" />
-          )}
-          {loading ? (
-            <p className="animate-pulse">Generating...</p>
-          ) : (
-            "Generate Theme"
-          )}
+        <div className="flex rounded-lg bg-muted p-1" role="group" aria-label="Filter themes">
+          {FILTERS.map((f) => (
+            <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}
+              className={cn("relative flex-1 rounded-md py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground", filter === f && "text-foreground")}>
+              {filter === f && <motion.span layoutId="theme-filter" className="absolute inset-0 rounded-md bg-background shadow-sm dark:bg-white/10" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
+              <span className="relative">{f}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="px-6 pb-6 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+        <div ref={grid} role="radiogroup" aria-label="Themes" onKeyDown={move} className="grid grid-cols-2 gap-x-4 gap-y-5 pt-1 sm:grid-cols-3 lg:grid-cols-2">
+          {list.map((t, i) => (
+            <motion.div key={t.name} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: Math.min(i * 0.025, 0.25) }}
+              // Keep the group reachable by keyboard when the current theme is in another tab.
+              ref={(n) => { if (n && i === 0 && !shown) n.querySelector("button")?.setAttribute("tabindex", "0"); }}>
+              <Swatch theme={t} selected={t.name === selected.name} onSelect={() => { if (!busy) onSelect(t); }} />
+            </motion.div>
+          ))}
+        </div>
+      </div>
+      <div className="sticky bottom-0 space-y-2.5 border-t bg-background px-6 py-4">
+        {error && <p role="alert" className="flex gap-2 rounded-lg bg-red-500/10 px-3 py-2.5 text-sm text-red-700 dark:text-red-300"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</p>}
+        <Button className="h-11 w-full gap-2 rounded-xl bg-blue-600 text-[15px] font-semibold text-white shadow-lg shadow-blue-600/20 hover:bg-blue-700" disabled={!!busy || !slideCount} onClick={onGenerate}>
+          {busy === "ai" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+          {busy === "ai" ? "Creating your slides…" : `Generate ${slideCount || ""} ${slideCount === 1 ? "slide" : "slides"} with AI`}
+        </Button>
+        <Button variant="ghost" className="h-9 w-full gap-2 text-sm text-muted-foreground" disabled={!!busy || !slideCount} onClick={onOutline}>
+          {busy === "outline" ? <Loader2 className="h-4 w-4 animate-spin" /> : <PencilLine className="h-4 w-4" />}
+          Start from my outline without AI
         </Button>
       </div>
-<ScrollArea className="flex-grow px-8 pb-10">
-  <div className="grid grid-cols-1 gap-6">
-    {themes.map((theme) => (
-      <motion.div
-        key={theme.name}
-        whileHover={{ scale: 1.015 }}
-        whileTap={{ scale: 0.985 }}
-        className="rounded-3xl overflow-hidden shadow-lg ring-1 ring-black/5 hover:ring-2 hover:ring-black/10 transition-all duration-300 bg-white dark:bg-neutral-900"
-      >
-        <Button
-          className="flex flex-col items-start justify-start w-full h-auto p-6 gap-4 rounded-3xl text-left"
-          onClick={() => onThemeSelect(theme)}
-          style={{
-            fontFamily: theme.fontFamily,
-            color: theme.fontColor,
-            background: theme.gradientBackground || theme.backgroundColor,
-          }}
-        >
-          <div className="w-full flex items-center justify-between">
-            <span className="text-xl sm:text-2xl font-bold tracking-tight drop-shadow-sm">
-              {theme.name}
-            </span>
-            <div
-              className="w-4 h-4 rounded-full border-2 border-white shadow-md"
-              style={{ backgroundColor: theme.accentColor }}
-            />
-          </div>
+    </aside>
+  );
+};
 
-          <div className="w-full space-y-2">
-            <div
-              className="text-4xl font-extrabold leading-tight tracking-tight drop-shadow-sm"
-              style={{ color: theme.accentColor }}
-            >
-              Title
-            </div>
-            <div className="text-base font-medium opacity-90 tracking-wide leading-snug">
-              Body &{" "}
-              <span
-                className="underline underline-offset-4 font-semibold"
-                style={{ color: theme.accentColor }}
-              >
-                link
-              </span>
-            </div>
-          </div>
-        </Button>
-      </motion.div>
-    ))}
-  </div>
-</ScrollArea>
-
-    </div>
-  )
-}
-
-export default ThemePicker
+export default ThemePicker;

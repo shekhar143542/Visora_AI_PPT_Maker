@@ -1,0 +1,317 @@
+"use client";
+
+import React from "react";
+import { createRoot } from "react-dom/client";
+import { flushSync } from "react-dom";
+import type PptxGenJS from "pptxgenjs";
+import type { Theme } from "@/lib/types";
+import { SlideCanvas } from "@/components/deck/SlideView";
+import { SLIDE_H, SLIDE_W, type DeckColor, type DeckSlide, type ShapeKind, type TextStyle } from "./types";
+import { getPalette, resolveColor, type Palette } from "./palette";
+import { isEmptyText } from "./text";
+
+export type ExportFormat = "pptx" | "pdf" | "images" | "html";
+type Progress = (done: number, total: number) => void;
+
+const safeName = (s: string) => s.replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 100) || "presentation";
+const save = (blob: Blob, name: string) => {
+  const url = URL.createObjectURL(blob);
+  const a = Object.assign(document.createElement("a"), { href: url, download: name });
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+};
+
+/* ------------------------------------------------------------------ rendering slides off screen */
+
+const withRendered = async <T,>(slides: DeckSlide[], theme: Theme, fn: (node: HTMLElement, i: number) => Promise<T>) => {
+  const host = document.createElement("div");
+  // Off screen, but still laid out by the browser.
+  host.style.cssText = `position:fixed;left:-20000px;top:0;width:${SLIDE_W}px;height:${SLIDE_H}px;`;
+  document.body.appendChild(host);
+  const root = createRoot(host);
+  try {
+    await document.fonts?.ready;
+    const out: T[] = [];
+    for (let i = 0; i < slides.length; i++) {
+      flushSync(() => root.render(<SlideCanvas key={slides[i].id} slide={slides[i]} theme={theme} />));
+      await Promise.all([...host.querySelectorAll("img")].map((img) =>
+        img.complete ? null : new Promise((r) => {
+          img.onload = r;
+          img.addEventListener("error", r);
+          setTimeout(r, 12_000);
+        })));
+      // Let a failed picture swap to its placeholder.
+      await new Promise((r) => setTimeout(r, 30));
+      out.push(await fn(host.firstElementChild as HTMLElement, i));
+    }
+    return out;
+  } finally {
+    root.unmount();
+    host.remove();
+  }
+};
+
+const toCanvases = async (slides: DeckSlide[], theme: Theme, scale: number, progress?: Progress) => {
+  const html2canvas = (await import("html2canvas")).default;
+  // html2canvas finds the text baseline with a hidden inline picture. Tailwind makes every picture
+  // a block, which would push all text down a few pixels.
+  const fix = document.createElement("style");
+  fix.textContent = 'body > div[style*="visibility: hidden"] > span + img { display: inline-block !important }';
+  document.head.appendChild(fix);
+  return withRendered(slides, theme, async (node, i) => {
+    const canvas = await html2canvas(node, {
+      scale, useCORS: true, logging: false, width: SLIDE_W, height: SLIDE_H, backgroundColor: null,
+      windowWidth: SLIDE_W, windowHeight: SLIDE_H,
+      // It also ignores object-fit and would squash photos, so draw them as cropped backgrounds.
+      onclone: (_doc, copy) => copy.querySelectorAll("img").forEach((img) => {
+        const div = copy.ownerDocument.createElement("div");
+        div.style.cssText = img.style.cssText;
+        div.style.background = `center / ${img.style.objectFit || "cover"} no-repeat url("${img.src.replace(/"/g, "%22")}")`;
+        img.replaceWith(div);
+      }),
+    });
+    progress?.(i + 1, slides.length);
+    return canvas;
+  }).finally(() => fix.remove());
+};
+
+/* ------------------------------------------------------------------ PowerPoint */
+
+const IN = 1 / 96; // 1280 px = 13.333 in
+const PT = 0.75;
+const hex = (c: string) => c.replace("#", "").slice(0, 6).toUpperCase();
+const SHAPE: Record<ShapeKind, string> = {
+  rect: "rect", round: "roundRect", ellipse: "ellipse", triangle: "triangle", diamond: "diamond",
+  hexagon: "hexagon", arrow: "rightArrow", chevron: "chevron", star: "star5", line: "line",
+};
+const fontName = (family?: string) => (family ?? "Arial").split(",")[0].replace(/['"]/g, "").trim() || "Arial";
+
+const fetchImage = async (src: string): Promise<{ data: string; w: number; h: number } | null> => {
+  try {
+    const blob = src.startsWith("data:") ? await (await fetch(src)).blob() : await (await fetch(src, { mode: "cors" })).blob();
+    const bmp = await createImageBitmap(blob);
+    // Re-encode: PowerPoint cannot open WebP or AVIF. Also keeps the file small.
+    const k = Math.min(1, 1920 / Math.max(bmp.width, bmp.height));
+    const c = Object.assign(document.createElement("canvas"), { width: Math.round(bmp.width * k), height: Math.round(bmp.height * k) });
+    c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
+    const png = blob.type === "image/png" || blob.type === "image/svg+xml";
+    return { data: png ? c.toDataURL("image/png") : c.toDataURL("image/jpeg", 0.9), w: c.width, h: c.height };
+  } catch {
+    return null;
+  }
+};
+
+const svgToPng = async (node: SVGElement, size: number) => {
+  const svg = node.cloneNode(true) as SVGElement;
+  svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  svg.setAttribute("width", String(size));
+  svg.setAttribute("height", String(size));
+  const img = new Image();
+  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.outerHTML)}`;
+  await img.decode();
+  const c = Object.assign(document.createElement("canvas"), { width: size, height: size });
+  c.getContext("2d")!.drawImage(img, 0, 0, size, size);
+  return c.toDataURL("image/png");
+};
+
+const textRuns = (s: TextStyle, color: (c?: DeckColor) => string): PptxGenJS.TextProps[] => {
+  const out: PptxGenJS.TextProps[] = [];
+  s.paras.forEach((p, pi) => {
+    const last = pi === s.paras.length - 1;
+    const runs = p.length ? p : [{ t: "" }];
+    const filled = runs.some((r) => r.t);
+    runs.forEach((r, ri) => out.push({
+      text: r.t,
+      options: {
+        bold: r.b ?? s.bold ?? false,
+        italic: r.i ?? s.italic ?? false,
+        underline: (r.u ?? s.underline) ? { style: "sng" } : undefined,
+        strike: (r.s ?? s.strike) ? "sngStrike" : undefined,
+        color: color(r.c ?? s.color),
+        ...(ri === 0 && s.list && s.list !== "none" && filled && {
+          bullet: s.list === "number" ? { type: "number", indent: s.size * 1.5 * PT } : { indent: s.size * 1.5 * PT },
+        }),
+        breakLine: ri === runs.length - 1 && !last,
+      },
+    }));
+  });
+  return out;
+};
+
+const buildPptx = async (slides: DeckSlide[], theme: Theme, title: string, progress?: Progress): Promise<Blob> => {
+  const Pptx = (await import("pptxgenjs")).default;
+  const pptx = new Pptx();
+  pptx.defineLayout({ name: "WIDE", width: SLIDE_W * IN, height: SLIDE_H * IN });
+  pptx.layout = "WIDE";
+  pptx.title = title;
+  pptx.company = "Visora";
+  const palette: Palette = getPalette(theme);
+  const color = (c?: DeckColor) => hex(resolveColor(c, palette));
+  const themeFont = fontName(theme.fontFamily);
+
+  await withRendered(slides, theme, async (node, i) => {
+    const s = slides[i];
+    const out = pptx.addSlide();
+    out.background = { color: color(s.background?.color ?? "bg") };
+    if (s.hidden) out.hidden = true;
+    if (s.background?.image) {
+      const img = await fetchImage(s.background.image);
+      const full = { x: 0, y: 0, w: SLIDE_W * IN, h: SLIDE_H * IN };
+      if (img) out.addImage({ data: img.data, ...full, sizing: { type: "cover", w: full.w, h: full.h } });
+      if (s.background.dim) out.addShape("rect", { ...full, fill: { color: "000000", transparency: 100 - s.background.dim * 100 } });
+    }
+    for (let k = 0; k < s.elements.length; k++) {
+      const el = s.elements[k];
+      const pos = { x: el.x * IN, y: el.y * IN, w: el.w * IN, h: el.h * IN };
+      const rotate = ((Math.round(el.rotation ?? 0) % 360) + 360) % 360;
+      const transparency = Math.round(100 - (el.opacity ?? 1) * 100);
+      const shadow: PptxGenJS.ShadowProps | undefined = el.shadow
+        ? { type: "outer", blur: 12, offset: 6, angle: 90, color: "000000", opacity: 0.25 } : undefined;
+      if (el.type === "text" || el.type === "shape") {
+        const text: PptxGenJS.TextPropsOptions = {
+          ...pos, rotate, fontSize: +(el.size * PT * (el.font === "heading" ? palette.heading.scale : 1)).toFixed(1),
+          fontFace: el.font === "heading" ? fontName(palette.heading.font) : el.font ? fontName(el.font) : themeFont,
+          align: el.align ?? "left", valign: el.valign ?? "top", lineSpacingMultiple: +((el.lineHeight ?? 1.35) / 1.2).toFixed(2),
+          margin: 0, wrap: true, transparency,
+        };
+        if (el.type === "text") {
+          if (!isEmptyText(el.paras)) out.addText(textRuns(el, color), text);
+          continue;
+        }
+        if (el.shape === "line") {
+          out.addShape("line", { ...pos, y: (el.y + el.h / 2) * IN, h: 0, rotate, line: { color: color(el.fill), width: (el.strokeWidth ?? 3) * PT, transparency } });
+          continue;
+        }
+        const shape = {
+          fill: el.fill === "none" ? undefined : { color: color(el.fill), transparency },
+          line: el.stroke && el.strokeWidth !== 0 ? { color: color(el.stroke), width: (el.strokeWidth ?? 2) * PT, transparency } : undefined,
+          rectRadius: el.shape === "round" ? Math.min(el.radius ?? 16, el.w / 2, el.h / 2) * IN : undefined,
+          shadow,
+        };
+        const kind = SHAPE[el.shape] as PptxGenJS.ShapeType;
+        if (isEmptyText(el.paras)) out.addShape(kind as unknown as PptxGenJS.SHAPE_NAME, { ...pos, rotate, ...shape });
+        else out.addText(textRuns(el, color), { ...text, ...shape, shape: kind as unknown as PptxGenJS.SHAPE_NAME, margin: 6 });
+      } else if (el.type === "image") {
+        const img = el.src ? await fetchImage(el.src) : null;
+        if (!img) {
+          out.addShape("rect", { ...pos, rotate, fill: { color: color("accentSoft") } });
+          continue;
+        }
+        // Crop to the frame ourselves, so rounded corners and "cover" look the same everywhere.
+        const cover = (el.fit ?? "cover") === "cover";
+        const c = Object.assign(document.createElement("canvas"), { width: Math.round(el.w * 2), height: Math.round(el.h * 2) });
+        const ctx = c.getContext("2d")!;
+        const picture = new Image();
+        picture.src = img.data;
+        await picture.decode();
+        const r = Math.min((el.radius ?? 0) * 2, c.width / 2, c.height / 2);
+        if (r) { ctx.beginPath(); ctx.roundRect(0, 0, c.width, c.height, r); ctx.clip(); }
+        const scale = (cover ? Math.max : Math.min)(c.width / img.w, c.height / img.h);
+        ctx.drawImage(picture, (c.width - img.w * scale) / 2, (c.height - img.h * scale) / 2, img.w * scale, img.h * scale);
+        out.addImage({
+          data: r || !cover ? c.toDataURL("image/png") : c.toDataURL("image/jpeg", 0.9), ...pos, rotate, transparency,
+          altText: el.alt || undefined, shadow,
+        });
+      } else if (el.type === "table") {
+        const rows = el.cells.map((row, ri) => row.map((t): PptxGenJS.TableCell => {
+          const head = el.header && ri === 0;
+          return { text: t, options: { bold: head, color: color(head ? "onAccent" : "text"), fill: { color: color(head ? "accent" : ri % 2 ? "bg" : "surface") } } };
+        }));
+        out.addTable(rows, {
+          ...pos, colW: el.cells[0].map(() => pos.w / el.cells[0].length), rowH: el.cells.map(() => pos.h / el.cells.length),
+          fontSize: +(el.size * PT).toFixed(1), fontFace: themeFont, valign: "middle", border: { type: "solid", pt: 0.75, color: color("border") },
+        });
+      } else if (el.type === "chart") {
+        const round = el.chart === "pie" || el.chart === "doughnut";
+        const kind = el.chart === "column" || el.chart === "bar" ? "bar" : el.chart;
+        const data = (round ? el.series.slice(0, 1) : el.series).map((x) => ({ name: x.name, labels: el.labels, values: x.values }));
+        out.addChart(kind as PptxGenJS.CHART_NAME, data, {
+          ...pos, barDir: el.chart === "bar" ? "bar" : "col",
+          chartColors: (round ? el.labels : data).map((_, n) => hex(palette.chart[n % palette.chart.length])),
+          showLegend: round || data.length > 1, legendPos: round ? "r" : "t", legendColor: color("text"), legendFontFace: themeFont, legendFontSize: 12,
+          catAxisLabelColor: color("muted"), valAxisLabelColor: color("muted"), catAxisLabelFontFace: themeFont, valAxisLabelFontFace: themeFont,
+          catAxisLabelFontSize: 12, valAxisLabelFontSize: 11, valGridLine: { color: color("border"), size: 0.75 }, catGridLine: { style: "none" },
+          ...(el.chart === "bar" && { catAxisOrientation: "maxMin" as const }),
+          ...(round && { showPercent: true, dataLabelColor: "FFFFFF", holeSize: 60 }),
+        } as PptxGenJS.IChartOpts);
+      } else {
+        // +1: the first child of the slide is its background.
+        const svg = node.children[k + 1]?.querySelector("svg");
+        if (svg) out.addImage({ data: await svgToPng(svg, 256), ...pos, rotate, transparency });
+      }
+    }
+    if (s.notes) out.addNotes(s.notes);
+    progress?.(i + 1, slides.length);
+  });
+  return (await pptx.write({ outputType: "blob" })) as Blob;
+};
+
+/* ------------------------------------------------------------------ other formats */
+
+const buildPdf = async (slides: DeckSlide[], theme: Theme, progress?: Progress): Promise<Blob> => {
+  const { jsPDF } = await import("jspdf");
+  const canvases = await toCanvases(slides, theme, 2, progress);
+  const pdf = new jsPDF({ orientation: "landscape", unit: "px", format: [SLIDE_W, SLIDE_H], hotfixes: ["px_scaling"], compress: true });
+  canvases.forEach((c, i) => {
+    if (i) pdf.addPage([SLIDE_W, SLIDE_H], "landscape");
+    pdf.addImage(c.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, SLIDE_W, SLIDE_H);
+  });
+  return pdf.output("blob");
+};
+
+const buildImages = async (slides: DeckSlide[], theme: Theme, progress?: Progress): Promise<Blob> => {
+  const JSZip = (await import("jszip")).default;
+  const zip = new JSZip();
+  const canvases = await toCanvases(slides, theme, 1.5, progress);
+  canvases.forEach((c, i) => zip.file(`slide-${String(i + 1).padStart(2, "0")}.png`, c.toDataURL("image/png").split(",")[1], { base64: true }));
+  return zip.generateAsync({ type: "blob" });
+};
+
+const escapeHtml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+
+const buildHtml = async (slides: DeckSlide[], theme: Theme, title: string, progress?: Progress): Promise<Blob> => {
+  const parts = await withRendered(slides, theme, async (node, i) => {
+    progress?.(i + 1, slides.length);
+    return `<section>${node.outerHTML}</section>`;
+  });
+  const fonts = document.querySelector<HTMLLinkElement>('link[rel="stylesheet"][href*="fonts.googleapis.com"]')?.href;
+  return new Blob([`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title>${fonts ? `<link rel="stylesheet" href="${escapeHtml(fonts)}">` : ""}
+<style>*{box-sizing:border-box}html,body{margin:0;height:100%;background:#000;overflow:hidden}section{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform-origin:0 0;opacity:0;visibility:hidden;transition:opacity .45s,visibility .45s}section.on{opacity:1;visibility:visible}@media print{html,body{overflow:visible;height:auto}section{position:static;transform:none!important;opacity:1;visibility:visible;break-after:page}@page{size:1280px 720px;margin:0}}</style></head>
+<body>${parts.join("\n")}<script>
+var s=[].slice.call(document.querySelectorAll('section')),i=0;
+function show(n){i=Math.max(0,Math.min(n,s.length-1));s.forEach(function(e,k){e.className=k===i?'on':''})}
+function fit(){var k=Math.min(innerWidth/1280,innerHeight/720);s.forEach(function(e){e.style.transform='scale('+k+') translate(-50%,-50%)'})}
+addEventListener('resize',fit);addEventListener('click',function(e){show(i+(e.clientX<innerWidth/4?-1:1))});
+addEventListener('keydown',function(e){if(/^(ArrowRight|ArrowDown|PageDown| |Enter)$/.test(e.key))show(i+1);if(/^(ArrowLeft|ArrowUp|PageUp|Backspace)$/.test(e.key))show(i-1)});
+fit();show(0)</script></body></html>`], { type: "text/html" });
+};
+
+const EXT: Record<ExportFormat, string> = { pptx: ".pptx", pdf: ".pdf", images: "-images.zip", html: ".html" };
+
+export const buildExport = (format: ExportFormat, slides: DeckSlide[], theme: Theme, title: string, progress?: Progress) => {
+  // Hidden slides stay in the PowerPoint file, marked as hidden, as PowerPoint does.
+  const shown = slides.filter((s) => !s.hidden);
+  switch (format) {
+    case "pptx": return buildPptx(slides, theme, title, progress);
+    case "pdf": return buildPdf(shown, theme, progress);
+    case "images": return buildImages(shown, theme, progress);
+    case "html": return buildHtml(shown, theme, title, progress);
+  }
+};
+
+export const downloadDeck = async (formats: ExportFormat[], slides: DeckSlide[], theme: Theme, title: string, progress?: Progress) => {
+  const name = safeName(title);
+  if (formats.length === 1) {
+    save(await buildExport(formats[0], slides, theme, title, progress), name + EXT[formats[0]]);
+    return;
+  }
+  const JSZip = (await import("jszip")).default;
+  const zip = new JSZip();
+  for (let i = 0; i < formats.length; i++) {
+    zip.file(name + EXT[formats[i]], await buildExport(formats[i], slides, theme, title));
+    progress?.(i + 1, formats.length);
+  }
+  save(await zip.generateAsync({ type: "blob" }), `${name}.zip`);
+};

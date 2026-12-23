@@ -180,6 +180,8 @@ export const useSlideStore = create(persist <SlideState>((set, get) => ({
 
     }),{
     name: 'slides-storage', // unique name for the storage
+    // Slides live in the database. Keeping them here too can overflow the browser's 5 MB limit.
+    partialize: (state) => ({ project: state.project, currentTheme: state.currentTheme }) as SlideState,
     
     })
 )

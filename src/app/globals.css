@@ -233,10 +233,6 @@
   animation: sweep 0.6s ease-in-out forwards;
 }
 
-.text-muted-foreground {
-  color: rgba(160, 160, 160, 1); /* adjust as needed for dark mode contrast */
-}
-
 @keyframes sweep {
   0% {
     transform: translateX(-100%);
@@ -257,8 +253,9 @@
   animation: sweep 0.8s ease-in-out forwards;
 }
 
-.text-muted-foreground {
-  color: rgba(180, 180, 180, 0.85); /* works in dark mode too */
+/* Dark mode only: this grey is too pale to read on white. :where keeps hover colours working. */
+:where(.dark) .text-muted-foreground {
+  color: rgba(180, 180, 180, 0.85);
 }
 
 @theme inline {
@@ -282,4 +279,30 @@
     opacity: 0;
     }
   }
+}
+/* ---------- Presentation slides ---------- */
+@keyframes deck-fade { from { opacity: 0 } }
+@keyframes deck-switch { from { opacity: .7 } }
+@keyframes deck-rise { from { opacity: 0; transform: translateY(28px) } }
+@keyframes deck-slide { from { opacity: 0; transform: translateX(-48px) } }
+@keyframes deck-zoom { from { opacity: 0; transform: scale(.82) } }
+.deck-in { animation-duration: .6s; animation-timing-function: cubic-bezier(.22, 1, .36, 1); animation-fill-mode: both; }
+.deck-in-fade { animation-name: deck-fade; }
+.deck-in-rise { animation-name: deck-rise; }
+.deck-in-slide { animation-name: deck-slide; }
+.deck-in-zoom { animation-name: deck-zoom; }
+.deck-slide-enter { animation: deck-switch .2s ease-out; }
+.deck-hover:hover { outline: 2px solid rgba(59, 130, 246, .45); }
+
+/* List markers while editing. They match the ones ElementView draws. */
+.deck-editing > div { min-height: 1em; }
+.deck-list-bullet > div, .deck-list-number > div { position: relative; padding-left: 1.5em; }
+.deck-list-bullet > div::before, .deck-list-number > div::before { position: absolute; left: 0; color: var(--deck-marker); font-weight: 700; }
+.deck-list-bullet > div::before { content: "•"; }
+.deck-list-number { counter-reset: deck-item; }
+.deck-list-number > div { counter-increment: deck-item; }
+.deck-list-number > div::before { content: counter(deck-item) "."; }
+
+@media (prefers-reduced-motion: reduce) {
+  .deck-in, .deck-slide-enter { animation: none; }
 }

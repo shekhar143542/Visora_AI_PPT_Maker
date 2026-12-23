@@ -294,10 +294,16 @@ export const updateSlides = async (projectId: string, slides: JsonValue) => {
       return { status: 400, error: "Project ID and slides are required." };
     }
 
+    const checkUser = await onAuthenticateUser();
+    if (checkUser.status !== 200 || !checkUser.user) {
+      return { status: 403, error: "User not authenticated" };
+    }
+
     // Update the project with the new slides
     const updatedProject = await client.project.update({
       where: {
         id: projectId,
+        userId: checkUser.user.id,
       },
       data: {
         slides,
@@ -322,10 +328,16 @@ export const updateTheme = async(projectId:string, theme: string) => {
       return { status: 400, error: "Project ID and slides are required." };
     }
 
+    const checkUser = await onAuthenticateUser();
+    if (checkUser.status !== 200 || !checkUser.user) {
+      return { status: 403, error: "User not authenticated" };
+    }
+
     // Update the project with the new slides
     const updatedProject = await client.project.update({
       where: {
         id: projectId,
+        userId: checkUser.user.id,
       },
       data: {
         themeName:theme,
@@ -343,3 +355,37 @@ export const updateTheme = async(projectId:string, theme: string) => {
     return { status: 500, error: "Internal server error" };
   }
 }
+
+/** Autosave from the editor. Returns only a status, so large decks are not sent back every time. */
+export const saveDeck = async (projectId: string, slides: JsonValue) => {
+  try {
+    const checkUser = await onAuthenticateUser();
+    if (checkUser.status !== 200 || !checkUser.user) return { status: 403, error: "Please sign in again." };
+    if (!projectId || !Array.isArray(slides)) return { status: 400, error: "Nothing to save." };
+    const { count } = await client.project.updateMany({
+      where: { id: projectId, userId: checkUser.user.id },
+      data: { slides },
+    });
+    return count ? { status: 200 } : { status: 404, error: "Presentation not found." };
+  } catch (error) {
+    console.error("🔴 ERROR", error);
+    return { status: 500, error: "Internal server error" };
+  }
+};
+
+export const renameProject = async (projectId: string, title: string) => {
+  try {
+    const checkUser = await onAuthenticateUser();
+    if (checkUser.status !== 200 || !checkUser.user) return { status: 403, error: "Please sign in again." };
+    const name = title.trim().slice(0, 200);
+    if (!name) return { status: 400, error: "The title cannot be empty." };
+    const { count } = await client.project.updateMany({
+      where: { id: projectId, userId: checkUser.user.id },
+      data: { title: name },
+    });
+    return count ? { status: 200 } : { status: 404, error: "Presentation not found." };
+  } catch (error) {
+    console.error("🔴 ERROR", error);
+    return { status: 500, error: "Internal server error" };
+  }
+};
