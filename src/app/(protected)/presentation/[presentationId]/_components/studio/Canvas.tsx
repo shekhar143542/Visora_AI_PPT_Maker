@@ -1,13 +1,13 @@
 "use client";
 
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { RotateCw } from "lucide-react";
+import { PencilLine, RotateCw } from "lucide-react";
 import type { Theme } from "@/lib/types";
 import { hasText, SLIDE_H, SLIDE_W, type DeckElement } from "@/lib/deck/types";
 import { getPalette } from "@/lib/deck/palette";
 import { ElementView } from "@/components/deck/ElementView";
-import { elementBox, SlideBackdrop } from "@/components/deck/SlideView";
-import { useDeckStore } from "@/store/useDeckStore";
+import { elementBox, SlideBackdrop, SlideFooter } from "@/components/deck/SlideView";
+import { expandGroups, useDeckStore } from "@/store/useDeckStore";
 import { TextEditor } from "./TextEditor";
 import { TableEditor } from "./TableEditor";
 import { bounds, snapEdge, snapMove, type Guide } from "./snap";
@@ -25,14 +25,17 @@ interface Props {
   zoom: number | null;
   onScale: (scale: number) => void;
   onReplaceImage: (id: string) => void;
+  onEditChart: (id: string) => void;
+  gridlines?: boolean;
   onDropFiles: (files: File[], at: { x: number; y: number }) => void;
   onContextMenu: (at: { x: number; y: number }, onElement: boolean) => void;
 }
 
-export const Canvas: React.FC<Props> = ({ theme, zoom, onScale, onReplaceImage, onDropFiles, onContextMenu }) => {
+export const Canvas: React.FC<Props> = ({ theme, zoom, onScale, onReplaceImage, onEditChart, gridlines, onDropFiles, onContextMenu }) => {
   const slide = useDeckStore((s) => s.slides[s.current]);
   const selected = useDeckStore((s) => s.selected);
   const editing = useDeckStore((s) => s.editing);
+  const painting = useDeckStore((s) => !!s.styleClip);
   const wrap = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const [fit, setFit] = useState(0.5);
@@ -82,14 +85,21 @@ export const Canvas: React.FC<Props> = ({ theme, zoom, onScale, onReplaceImage, 
     if (e.button !== 0) return;
     e.stopPropagation();
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    if (store().styleClip) {
+      store().pasteStyle([el.id]);
+      store().clearStyle();
+      store().select([el.id]);
+      return;
+    }
     const was = store().selected;
     let ids = was;
     if (e.shiftKey || e.metaKey || e.ctrlKey) {
-      ids = was.includes(el.id) ? was.filter((i) => i !== el.id) : [...was, el.id];
+      const mine = expandGroups(slide.elements, [el.id]);
+      ids = was.includes(el.id) ? was.filter((i) => !mine.includes(i)) : [...was, ...mine];
       store().select(ids);
       if (!ids.includes(el.id)) return;
     } else if (!was.includes(el.id)) {
-      ids = [el.id];
+      ids = expandGroups(slide.elements, [el.id]);
       store().select(ids);
     } else if (editing) store().setEditing(null);
 
@@ -167,6 +177,30 @@ export const Canvas: React.FC<Props> = ({ theme, zoom, onScale, onReplaceImage, 
     });
   };
 
+  /** Scale several elements, text included, from the opposite corner. */
+  const startScale = (e: React.PointerEvent, els: DeckElement[], sx: number, sy: number) => {
+    e.stopPropagation();
+    e.preventDefault();
+    const box = bounds(els);
+    const ax = sx > 0 ? box.x : box.x + box.w;
+    const ay = sy > 0 ? box.y : box.y + box.h;
+    const was = new Map(els.map((x) => [x.id, x]));
+    let began = false;
+    track(e, (ev) => {
+      if (!began) { began = true; store().checkpoint(); }
+      const p = toSlide(ev);
+      const k = Math.max(0.1, Math.min(6, Math.max(((p.x - ax) * sx) / box.w, ((p.y - ay) * sy) / box.h)));
+      setReadout(`${Math.round(k * 100)}%`);
+      store().patchElements([...was.keys()], (now) => {
+        const o = was.get(now.id)!;
+        return {
+          x: Math.round(ax + (o.x - ax) * k), y: Math.round(ay + (o.y - ay) * k), w: Math.max(2, Math.round(o.w * k)), h: Math.max(2, Math.round(o.h * k)),
+          ...("size" in o && { size: Math.max(6, Math.round(o.size * k * 10) / 10) }), ...("radius" in o && o.radius && { radius: Math.round(o.radius * k) }),
+        };
+      }, false);
+    });
+  };
+
   const startRotate = (e: React.PointerEvent, el: DeckElement) => {
     e.stopPropagation();
     e.preventDefault();
@@ -196,13 +230,15 @@ export const Canvas: React.FC<Props> = ({ theme, zoom, onScale, onReplaceImage, 
       const r = { x: Math.min(p.x, from.x), y: Math.min(p.y, from.y), w: Math.abs(p.x - from.x), h: Math.abs(p.y - from.y) };
       setMarquee(r);
       const hit = slide.elements.filter((x) => !x.locked && x.x < r.x + r.w && x.x + x.w > r.x && x.y < r.y + r.h && x.y + x.h > r.y);
-      store().select([...new Set([...keep, ...hit.map((x) => x.id)])]);
+      store().select([...new Set([...keep, ...expandGroups(slide.elements, hit.map((x) => x.id))])]);
     }, () => setMarquee(null));
   };
 
   if (!slide) return <div ref={wrap} className="flex-1" />;
   const only = selected.length === 1 ? slide.elements.find((x) => x.id === selected[0]) : undefined;
   const px = 1 / scale; // one screen pixel in slide units
+  const many = selected.length > 1 ? slide.elements.filter((x) => selected.includes(x.id) && !x.locked) : [];
+  const frame = many.length > 1 ? bounds(many) : null;
 
   return (
     <div
@@ -230,14 +266,14 @@ export const Canvas: React.FC<Props> = ({ theme, zoom, onScale, onReplaceImage, 
             style={{ position: "absolute", width: SLIDE_W, height: SLIDE_H, transform: `scale(${scale})`, transformOrigin: "0 0", fontFamily: theme.fontFamily, color: palette.text }}
           >
             <div key={slide.id} className="deck-slide-enter absolute inset-0 overflow-hidden">
-              <SlideBackdrop slide={slide} palette={palette} />
+              <SlideBackdrop slide={slide} palette={palette} theme={theme} />
               {slide.elements.map((el) => {
                 const isEditing = editing === el.id;
                 return (
                   <div
                     key={el.id}
                     data-element={el.id}
-                    style={{ ...elementBox(el), cursor: isEditing ? "text" : el.locked ? "default" : "move", touchAction: "none" }}
+                    style={{ ...elementBox(el), cursor: painting ? "copy" : isEditing ? "text" : el.locked ? "default" : "move", touchAction: "none" }}
                     className={selected.includes(el.id) ? undefined : "deck-hover"}
                     onPointerDown={(e) => { if (!isEditing) startMove(e, el); else e.stopPropagation(); }}
                     onDoubleClick={(e) => {
@@ -245,11 +281,12 @@ export const Canvas: React.FC<Props> = ({ theme, zoom, onScale, onReplaceImage, 
                       if (el.locked) return;
                       if ((hasText(el) && !(el.type === "shape" && el.shape === "line")) || el.type === "table") store().setEditing(el.id);
                       if (el.type === "image") onReplaceImage(el.id);
+                      if (el.type === "chart") onEditChart(el.id);
                     }}
                     onContextMenu={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
-                      if (!selected.includes(el.id)) store().select([el.id]);
+                      if (!selected.includes(el.id)) store().select(expandGroups(slide.elements, [el.id]));
                       onContextMenu({ x: e.clientX, y: e.clientY }, true);
                     }}
                   >
@@ -259,7 +296,18 @@ export const Canvas: React.FC<Props> = ({ theme, zoom, onScale, onReplaceImage, 
                   </div>
                 );
               })}
+              <SlideFooter slide={slide} palette={palette} />
+              {gridlines && <div className="pointer-events-none absolute inset-0" style={{ backgroundImage: "linear-gradient(to right, rgba(59,130,246,.28) 1px, transparent 1px), linear-gradient(to bottom, rgba(59,130,246,.28) 1px, transparent 1px)", backgroundSize: "40px 40px" }} />}
             </div>
+
+            {/* Numbers that are not the user's own yet */}
+            {slide.elements.map((el) => el.type === "chart" && el.origin ? (
+              <button key={el.id} type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => onEditChart(el.id)}
+                className="flex items-center gap-1 rounded-full bg-amber-400 font-semibold text-black shadow-md hover:bg-amber-300"
+                style={{ position: "absolute", left: el.x + el.w, top: el.y + 4 * px, transform: "translate(-100%, 0)", fontSize: 12 * px, padding: `${4 * px}px ${10 * px}px`, gap: 5 * px }}>
+                <PencilLine size={12 * px} />{el.origin === "sample" ? "Sample data. Add yours" : "Numbers from AI. Check them"}
+              </button>
+            ) : null)}
 
             {/* Selection, drawn above the slide and never clipped */}
             {slide.elements.filter((x) => selected.includes(x.id)).map((el) => (
@@ -294,6 +342,15 @@ export const Canvas: React.FC<Props> = ({ theme, zoom, onScale, onReplaceImage, 
                 )}
               </div>
             ))}
+
+            {frame && !editing && (
+              <div data-frame style={{ position: "absolute", left: frame.x - 6 * px, top: frame.y - 6 * px, width: frame.w + 12 * px, height: frame.h + 12 * px, border: `${1.5 * px}px dashed ${BLUE}`, pointerEvents: "none" }}>
+                {HANDLES.filter((h) => h.sx && h.sy).map((h) => (
+                  <div key={`${h.sx}${h.sy}`} data-scale={`${h.sx},${h.sy}`} onPointerDown={(e) => startScale(e, many, h.sx, h.sy)}
+                    style={{ position: "absolute", left: `${(h.sx + 1) * 50}%`, top: `${(h.sy + 1) * 50}%`, width: 12 * px, height: 12 * px, margin: -6 * px, background: "#fff", border: `${1.5 * px}px solid ${BLUE}`, borderRadius: "50%", cursor: h.cur, pointerEvents: "auto", touchAction: "none" }} />
+                ))}
+              </div>
+            )}
 
             {guides.map((g, i) => (
               <div key={i} style={{

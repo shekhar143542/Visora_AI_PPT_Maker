@@ -34,6 +34,8 @@ WRITING
 - Titles state the point in at most 9 words.
 - Bullets are at most 14 words. Card and column text is 12-28 words. Be specific to the topic, never generic filler.
 - No markdown, no emoji, no placeholders such as "Lorem" or "[insert]".
+- If the outline contains numbers or data from the user, use exactly those numbers, and show them in a chart, table or stats slide.
+- Never add a year, place or name that was not given.
 - Never invent precise statistics, quotes or sources. Use stats, chart and quote only for facts that are widely known and that you are confident about. Otherwise choose another layout.
 - Every slide has "notes": 2-3 sentences for the speaker.
 - Write in the language of the outline.
@@ -69,6 +71,48 @@ export const writeSlides = async (title: string, outlines: string[]): Promise<Sl
   outlines.slice(specs.length).forEach((o) => specs.push({ layout: "text", title: o }));
   specs.forEach((s, i) => { s.title ??= s.layout === "quote" ? undefined : outlines[i]; });
   return specs;
+};
+
+const jsonCall = async (system: string, user: string, max_tokens = 3000): Promise<Record<string, unknown>> => {
+  const res = await client().chat.completions.create({
+    model: TEXT_MODEL, response_format: { type: "json_object" }, temperature: 0.5, max_tokens,
+    messages: [{ role: "system", content: system }, { role: "user", content: user }],
+  });
+  return JSON.parse(res.choices[0]?.message?.content ?? "{}") as Record<string, unknown>;
+};
+
+const ONE = SYSTEM.replace(/^[\s\S]*?LAYOUTS/, "LAYOUTS").replace(/- Vary the layouts[^\n]*\n/, "").replace(/- Use imagePrompt on about[^\n]*\n/, "- Give imagePrompt only for layouts that show a picture. Describe one concrete photographic scene with no text in it.\n");
+
+/** Apply an instruction such as "make it shorter" to one slide. */
+export const editSlideSpec = async (spec: SlideSpec, instruction: string, deckTitle: string): Promise<SlideSpec> => {
+  const { image: _image, ...rest } = spec;
+  const out = await jsonCall(
+    `You edit one slide of a presentation. Return the whole slide as one JSON object with the same fields. Follow the user's instruction and change nothing else. Keep the layout unless the instruction asks for another one or needs one. Never change numbers, names or facts unless asked.\n\n${ONE}`,
+    `Presentation: ${deckTitle}\n\nSlide:\n${JSON.stringify(rest)}\n\nInstruction: ${instruction}`
+  );
+  const slide = (out.slide ?? out) as Record<string, unknown>;
+  const next = normalizeSpec(slide);
+  // The data belongs to the user. Only an instruction about data may touch it.
+  if (spec.chart && next.chart && JSON.stringify(next.chart.series) === JSON.stringify(spec.chart.series)) next.chart = spec.chart;
+  return next;
+};
+
+export const writeOneSlide = async (request: string, deckTitle: string, titles: string[]): Promise<SlideSpec> => {
+  const out = await jsonCall(
+    `You add one slide to a presentation. Return it as one JSON object. Do not repeat what other slides already cover. If the user gives data, use exactly that data.\n\n${ONE}`,
+    `Presentation: ${deckTitle}\nOther slides: ${titles.filter(Boolean).join(" | ").slice(0, 1500)}\n\nNew slide: ${request}`
+  );
+  return normalizeSpec(out.slide ?? out);
+};
+
+/** Edit several texts at once, so a slide keeps its design while its words change. */
+export const rewriteTexts = async (texts: string[], instruction: string): Promise<string[]> => {
+  const out = await jsonCall(
+    'You edit the texts of one presentation slide. You get a JSON array of texts and return a JSON object {"texts": [...]} with the same number of texts in the same order. Edit only the wording, as the instruction says. Keep line breaks inside a text, numbers, names and short labels such as dates. Keep titles short. Keep the language unless asked to translate. Never add facts.',
+    `Texts:\n${JSON.stringify(texts)}\n\nInstruction: ${instruction}`, 6000
+  );
+  if (!Array.isArray(out.texts) || out.texts.length !== texts.length || out.texts.some((t) => typeof t !== "string")) throw new Error("The AI did not return any text.");
+  return (out.texts as string[]).map((t, i) => t.trim() || texts[i]);
 };
 
 /** Generated image links from OpenAI do not last, so every picture is copied to Uploadcare. */

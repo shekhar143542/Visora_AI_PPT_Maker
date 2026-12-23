@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Check, ChevronDown, CloudOff, Download, FileArchive, FileImage, FileText, Globe, Loader2, Play, Presentation, Redo2, Undo2 } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, CloudOff, Download, FileArchive, FileImage, FileText, Globe, Loader2, Play, Presentation, Redo2, SlidersHorizontal, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import type { Theme } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -59,7 +59,8 @@ const DownloadMenu: React.FC<{ title: string; theme: Theme }> = ({ title, theme 
 
 export const TopBar: React.FC<{
   title: string; theme: Theme; save: SaveState; onRename: (title: string) => void; onRetry: () => void; onPresent: (from: "start" | "current") => void;
-}> = ({ title, theme, save, onRename, onRetry, onPresent }) => {
+  view: { label: string; hint?: string; on?: boolean; run: () => void }[];
+}> = ({ title, theme, save, onRename, onRetry, onPresent, view }) => {
   const canUndo = useDeckStore((s) => s.past.length > 0);
   const canRedo = useDeckStore((s) => s.future.length > 0);
   const { undo, redo } = useDeckStore.getState();
@@ -83,6 +84,12 @@ export const TopBar: React.FC<{
       <div className="flex-1" />
       <Tool label="Undo (Ctrl+Z)" disabled={!canUndo} onClick={undo}><Undo2 /></Tool>
       <Tool label="Redo (Ctrl+Shift+Z)" disabled={!canRedo} onClick={redo}><Redo2 /></Tool>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild><Tool label="View and tools"><SlidersHorizontal /><span className="hidden text-sm lg:inline">View</span></Tool></DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-60">
+          {view.map((v) => <DropdownMenuItem key={v.label} onSelect={() => setTimeout(v.run, 0)} className="justify-between"><span className="flex items-center gap-2">{v.label}{v.on && <Check className="h-3.5 w-3.5" />}</span><span className="text-xs text-muted-foreground">{v.hint}</span></DropdownMenuItem>)}
+        </DropdownMenuContent>
+      </DropdownMenu>
       <DownloadMenu title={title} theme={theme} />
       <div className="flex">
         <Button size="sm" className="gap-1.5 rounded-r-none bg-blue-600 text-white hover:bg-blue-700" onClick={() => onPresent("current")}><Play className="h-4 w-4 fill-current" />Present</Button>

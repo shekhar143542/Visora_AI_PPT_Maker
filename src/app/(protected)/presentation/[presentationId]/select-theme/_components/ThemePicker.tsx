@@ -4,16 +4,17 @@ import React, { useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { AlertCircle, Check, Loader2, PencilLine, Shuffle, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { classicThemes, featuredThemes } from "@/lib/deck/themes";
+import { classicThemes, featuredThemes, THEME_COLLECTIONS, themesIn } from "@/lib/deck/themes";
 import { getPalette } from "@/lib/deck/palette";
+import { ThemeDecor } from "@/components/deck/ThemeDecor";
 import type { Theme } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-const FILTERS = ["Featured", "Light", "Dark", "Classic"] as const;
+const FILTERS = ["All", "Light", "Dark", ...THEME_COLLECTIONS] as const;
 type Filter = (typeof FILTERS)[number];
 
 const pick = (f: Filter) =>
-  f === "Featured" ? featuredThemes : f === "Classic" ? classicThemes : featuredThemes.filter((t) => t.type === f.toLowerCase());
+  f === "All" ? featuredThemes : f === "Light" || f === "Dark" ? featuredThemes.filter((t) => t.type === f.toLowerCase()) : themesIn(f);
 
 const Swatch: React.FC<{ theme: Theme; selected: boolean; onSelect: () => void }> = ({ theme, selected, onSelect }) => {
   const p = getPalette(theme);
@@ -32,7 +33,8 @@ const Swatch: React.FC<{ theme: Theme; selected: boolean; onSelect: () => void }
         "relative overflow-hidden rounded-xl p-2.5 shadow-sm ring-1 ring-black/10 transition duration-300 group-hover/theme:-translate-y-0.5 group-hover/theme:shadow-lg dark:ring-white/15",
         selected && "shadow-md ring-2 ring-blue-600 dark:ring-blue-500"
       )} style={{ background: p.gradient ?? p.bg }}>
-        <div className="rounded-lg px-3 py-3" style={{ background: p.surface, border: `1px solid ${p.border}`, fontFamily: theme.fontFamily }}>
+        <ThemeDecor theme={theme} palette={p} thumb />
+        <div className="relative px-3 py-3" style={{ background: p.surface, border: `1px solid ${p.border}`, borderRadius: 8 * Math.min(p.corners, 1.6), fontFamily: theme.fontFamily }}>
           <div className="truncate text-[19px] leading-tight" style={{ color: p.text, fontFamily: p.heading.font, fontWeight: p.heading.weight }}>Title</div>
           <div className="mt-1 text-xs" style={{ color: p.muted }}>Body & <span className="underline underline-offset-2" style={{ color: p.accent }}>link</span></div>
           <div className="mt-2.5 flex items-center gap-1.5">
@@ -64,7 +66,7 @@ type Props = {
 };
 
 const ThemePicker = ({ selected, onSelect, busy, error, slideCount, onGenerate, onOutline }: Props) => {
-  const [filter, setFilter] = useState<Filter>(() => (classicThemes.some((t) => t.name === selected.name) ? "Classic" : "Featured"));
+  const [filter, setFilter] = useState<Filter>(() => (classicThemes.some((t) => t.name === selected.name) ? "Classic" : "All"));
   const list = useMemo(() => pick(filter), [filter]);
   const grid = useRef<HTMLDivElement>(null);
   const shown = list.some((t) => t.name === selected.name);
@@ -93,13 +95,10 @@ const ThemePicker = ({ selected, onSelect, busy, error, slideCount, onGenerate, 
             onSelect(others[Math.floor(Math.random() * others.length)]);
           }}><Shuffle className="h-3.5 w-3.5" />Shuffle</Button>
         </div>
-        <div className="flex rounded-lg bg-muted p-1" role="group" aria-label="Filter themes">
+        <div className="-mx-1 flex flex-wrap gap-1.5 px-1" role="group" aria-label="Filter themes">
           {FILTERS.map((f) => (
             <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}
-              className={cn("relative flex-1 rounded-md py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground", filter === f && "text-foreground")}>
-              {filter === f && <motion.span layoutId="theme-filter" className="absolute inset-0 rounded-md bg-background shadow-sm dark:bg-white/10" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
-              <span className="relative">{f}</span>
-            </button>
+              className={cn("rounded-full border px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground", filter === f && "border-transparent bg-foreground text-background hover:text-background")}>{f}</button>
           ))}
         </div>
       </div>

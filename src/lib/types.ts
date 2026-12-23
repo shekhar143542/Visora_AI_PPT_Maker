@@ -106,6 +106,11 @@ export interface Theme {
   headingScale?: number;
   cardColor?: string;
   mood?: string;
+  collection?: string;
+  /** Signature artwork behind the slides. Drawn by ThemeDecor. */
+  decor?: "rings" | "dots" | "grid" | "waves" | "glow" | "frame" | "bar" | "corner" | "blobs" | "lines" | "topo" | "memphis" | "sun" | "circuit" | "leaf" | "deco" | "stars" | "split";
+  /** Multiplies corner radii: 0 is square, 1 is the default. */
+  corners?: number;
 }
 
 

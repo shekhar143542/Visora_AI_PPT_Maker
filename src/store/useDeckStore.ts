@@ -43,6 +43,16 @@ interface DeckState {
   arrange: (to: "front" | "back" | "forward" | "backward") => void;
   align: (edge: Edge) => void;
   distribute: (axis: "x" | "y") => void;
+  group: () => void;
+  ungroup: () => void;
+  /** Format painter: remembers how the selected element looks. */
+  styleClip: ElementPatch | null;
+  copyStyle: () => void;
+  clearStyle: () => void;
+  pasteStyle: (ids: string[]) => void;
+  /** Returns how many matches were replaced across all slides. */
+  replaceText: (find: string, to: string, matchCase: boolean) => number;
+  replaceSlide: (index: number, slide: DeckSlide) => void;
 
   patchSlide: (index: number, patch: Partial<DeckSlide>, key?: string) => void;
   patchAllSlides: (patch: Partial<DeckSlide>) => void;
@@ -58,7 +68,26 @@ let lastTime = 0;
 
 const renumber = (slides: DeckSlide[]) => slides.map((s, i) => (s.slideOrder === i ? s : { ...s, slideOrder: i }));
 const fresh = (els: DeckElement[], offset = 0): DeckElement[] =>
-  structuredClone(els).map((e) => ({ ...e, id: uuid(), x: e.x + offset, y: e.y + offset, locked: false }));
+{
+  const groups = new Map<string, string>();
+  const regroup = (g?: string) => {
+    if (!g) return undefined;
+    if (!groups.has(g)) groups.set(g, uuid());
+    return groups.get(g);
+  };
+  return structuredClone(els).map((e) => ({ ...e, id: uuid(), x: e.x + offset, y: e.y + offset, locked: false, group: regroup(e.group) }));
+};
+
+/** Selecting one member of a group selects all of it. */
+export const expandGroups = (els: DeckElement[], ids: string[]): string[] => {
+  const groups = new Set(els.filter((e) => ids.includes(e.id) && e.group).map((e) => e.group));
+  return groups.size ? els.filter((e) => ids.includes(e.id) || (e.group && groups.has(e.group))).map((e) => e.id) : ids;
+};
+
+/** The parts of an element that are its look rather than its content. */
+const LOOK = ["size", "font", "color", "bold", "italic", "underline", "strike", "align", "valign", "lineHeight", "fill", "stroke", "strokeWidth", "radius", "opacity", "shadow", "filter", "animation"];
+
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 export const useDeckStore = create<DeckState>((set, get) => {
   const editSlide = (fn: (els: DeckElement[]) => DeckElement[]) =>
@@ -84,7 +113,7 @@ export const useDeckStore = create<DeckState>((set, get) => {
   };
 
   return {
-    slides: [], current: 0, selected: [], editing: null, clipboard: [], past: [], future: [], revision: 0, session: 0,
+    slides: [], current: 0, selected: [], editing: null, clipboard: [], styleClip: null, past: [], future: [], revision: 0, session: 0,
 
     load: (slides) => {
       lastKey = undefined;
@@ -191,6 +220,60 @@ export const useDeckStore = create<DeckState>((set, get) => {
       let p = els[0][axis];
       els.forEach((e) => { at.set(e.id, p); p += e[size] + gap; });
       get().patchElements(els.map((e) => e.id), (e) => ({ [axis]: at.get(e.id) }));
+    },
+
+    group: () => {
+      const els = chosen();
+      if (els.length < 2) return;
+      const id = uuid();
+      get().patchElements(els.map((e) => e.id), { group: id });
+    },
+    ungroup: () => {
+      const els = chosen().filter((e) => e.group);
+      if (els.length) get().patchElements(els.map((e) => e.id), { group: undefined });
+    },
+    copyStyle: () => {
+      const el = chosen()[0] as unknown as Record<string, unknown> | undefined;
+      if (el) set({ styleClip: Object.fromEntries(LOOK.filter((k) => k in el).map((k) => [k, el[k]])) });
+    },
+    clearStyle: () => set({ styleClip: null }),
+    pasteStyle: (ids) => {
+      const { styleClip } = get();
+      // Only touch what the target has, so a text box never gets a chart's settings.
+      const allowed: Record<DeckElement["type"], (k: string) => boolean> = {
+        text: (k) => !["fill", "stroke", "strokeWidth", "radius", "filter"].includes(k),
+        shape: (k) => k !== "filter",
+        image: (k) => ["radius", "opacity", "shadow", "filter", "animation"].includes(k),
+        video: (k) => ["radius", "opacity", "animation"].includes(k),
+        icon: (k) => ["color", "opacity", "animation"].includes(k),
+        table: (k) => ["size", "opacity", "animation"].includes(k),
+        chart: (k) => ["opacity", "animation"].includes(k),
+      };
+      if (styleClip) get().patchElements(ids, (e) => Object.fromEntries(Object.entries(styleClip).filter(([k]) => allowed[e.type](k))));
+    },
+    replaceText: (find, to, matchCase) => {
+      if (!find) return 0;
+      const re = new RegExp(escapeRegExp(find), matchCase ? "g" : "gi");
+      let count = 0;
+      const swap = (t: string) => t.replace(re, () => { count++; return to; });
+      const slides = get().slides.map((s) => ({
+        ...s,
+        notes: s.notes && swap(s.notes),
+        elements: s.elements.map((e): DeckElement => {
+          if (e.type === "text" || e.type === "shape") return { ...e, paras: e.paras.map((p) => p.map((r) => ({ ...r, t: swap(r.t) }))) };
+          if (e.type === "table") return { ...e, cells: e.cells.map((r) => r.map(swap)) };
+          return e;
+        }),
+      }));
+      if (count) {
+        get().checkpoint();
+        set((s) => ({ slides, editing: null, revision: s.revision + 1 }));
+      }
+      return count;
+    },
+    replaceSlide: (index, slide) => {
+      get().checkpoint();
+      set((s) => ({ slides: s.slides.map((x, i) => (i === index ? slide : x)), selected: [], editing: null, revision: s.revision + 1 }));
     },
 
     patchSlide: (index, patch, key) => {

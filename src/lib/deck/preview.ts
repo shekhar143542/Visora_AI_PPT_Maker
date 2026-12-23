@@ -38,7 +38,7 @@ export const previewSpecs = (title: string, outlines: string[]): SlideSpec[] => 
           { title: "The outcome", text: "What changes as a result and what to do next.", icon: "target" },
         ] },
     { layout: "image-right", title: "Ideas that are easy to follow", bullets: ["One clear message on every slide", "Short points the audience can scan", "Visuals that support the story"], image: "art:1" },
-    { layout: "chart", title: "Data that speaks for itself", body: "Sample chart. Colours and labels follow your theme automatically.", chart: { type: "column", labels: ["Q1", "Q2", "Q3", "Q4"], series: [{ name: "Sample", values: [32, 48, 61, 84] }] } },
+    { layout: "chart", title: "Data that speaks for itself", body: "Sample chart. Colours and labels follow your theme automatically.", chart: { type: "column", labels: ["Q1", "Q2", "Q3", "Q4"], series: [{ name: "Sample", values: [32, 48, 61, 84] }], origin: "sample" } },
     { layout: "comparison", title: "Make the choice obvious", items: [
       { title: "Before", bullets: ["Scattered information", "Hard to remember", "Unclear next step"] },
       { title: "After", bullets: ["One simple story", "Memorable visuals", "A clear call to action"] },

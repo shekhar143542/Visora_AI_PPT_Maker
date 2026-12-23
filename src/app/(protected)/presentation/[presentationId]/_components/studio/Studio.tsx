@@ -3,13 +3,19 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Minus, Plus } from "lucide-react";
 import { toast } from "sonner";
+import { v4 as uuid } from "uuid";
 import type { Theme } from "@/lib/types";
 import { getPalette } from "@/lib/deck/palette";
-import { makeImage, makeText } from "@/lib/deck/layouts";
-import { hasText, SLIDE_H, SLIDE_W, type DeckSlide } from "@/lib/deck/types";
+import { parseText } from "@/lib/deck/data";
+import { makeChart, makeImage, makeTable, makeText } from "@/lib/deck/layouts";
+import { isEmptyText } from "@/lib/deck/text";
+import { hasText, SLIDE_H, SLIDE_W, type ChartElement, type ChartKind, type DeckSlide } from "@/lib/deck/types";
 import { uploadImage } from "@/lib/deck/upload";
 import { useDeckStore } from "@/store/useDeckStore";
 import { Canvas } from "./Canvas";
+import { ChartDialog, type ChartDraft } from "./ChartDialog";
+import { FindReplace, Shortcuts, SlideSorter, VideoDialog } from "./Extras";
+import { InsertPalette } from "./InsertPalette";
 import { ImageDialog } from "./ImageDialog";
 import { Inspector } from "./Inspector";
 import { Present } from "./Present";
@@ -100,7 +106,33 @@ export const Studio: React.FC<Props> = ({ title, theme, onTheme, onRename, onSav
   const [menu, setMenu] = useState<{ x: number; y: number; on: boolean } | null>(null);
   const [presenting, setPresenting] = useState<number | null>(null);
   const { state, flush } = useAutosave(onSave);
-  const blocked = presenting !== null || picker !== null;
+  const [panel, setPanel] = useState<"insert" | "find" | "keys" | "video" | "sorter" | null>(null);
+  const [gridlines, setGridlines] = useState(false);
+  /** Chart being edited (id), or the type of a new one. */
+  const [chart, setChart] = useState<{ id?: string; initial: Partial<ChartElement> & { chart: ChartKind }; grid?: string[][] } | null>(null);
+  const blocked = presenting !== null || picker !== null || chart !== null || panel !== null;
+
+  const newChart = (t: { kind: ChartKind; stacked?: boolean; smooth?: boolean }) => setChart({ initial: { chart: t.kind, stacked: t.stacked, smooth: t.smooth } });
+  const editChart = (id: string) => {
+    const el = useDeckStore.getState().slides[current]?.elements.find((e) => e.id === id);
+    if (el?.type === "chart") setChart({ id, initial: el });
+  };
+  const chartFromTable = (id: string) => {
+    const el = useDeckStore.getState().slides[current]?.elements.find((e) => e.id === id);
+    if (el?.type === "table") setChart({ initial: { chart: "column" }, grid: el.cells });
+  };
+  const saveChart = (d: ChartDraft) => {
+    const s = useDeckStore.getState();
+    if (chart?.id) s.patchElements([chart.id], { ...d, ...(d.series.length !== chart.initial.series?.length && { colors: undefined }) });
+    else {
+      // Use the free space under what is already on the slide.
+      const used = s.slides[s.current].elements.filter((e) => e.h < 600 && (e.type !== "text" || !isEmptyText(e.paras)) && e.y >= 0);
+      const top = Math.max(60, ...used.map((e) => e.y + e.h)) + 24;
+      const y = top < 400 ? top : 130;
+      s.addElements([{ ...makeChart([140, y, 1000, 680 - y], { type: d.chart, labels: d.labels, series: d.series }), ...d, role: undefined }]);
+    }
+    setChart(null);
+  };
 
   const addImages = useCallback(async (files: File[], at?: { x: number; y: number }) => {
     const id = toast.loading(files.length > 1 ? `Uploading ${files.length} images…` : "Uploading image…");
@@ -138,6 +170,8 @@ export const Studio: React.FC<Props> = ({ title, theme, onTheme, onRename, onSav
       if (mod && k === "y") return run(s().redo);
       if (mod && k === "s") return run(flush);
       if (mod && k === "a") return run(() => s().select(all[at].elements.filter((x) => !x.locked).map((x) => x.id)));
+      if (mod && k === "g") return run(e.shiftKey ? s().ungroup : s().group);
+      if (mod && k === "f") return run(() => setPanel("find"));
       if (mod && k === "d") return run(() => (selected.length ? s().duplicateSelected() : s().duplicateSlide(at)));
       if (mod && (k === "b" || k === "i" || k === "u")) {
         const key = k === "b" ? "bold" : k === "i" ? "italic" : "underline";
@@ -149,7 +183,9 @@ export const Studio: React.FC<Props> = ({ title, theme, onTheme, onRename, onSav
       if (mod && k === "[") return run(() => s().arrange(e.shiftKey ? "back" : "backward"));
       if (mod) return;
       if (k === "f5") return run(() => setPresenting(e.shiftKey ? at : 0));
-      if (k === "escape") return run(() => s().select([]));
+      if (k === "/") return run(() => setPanel("insert"));
+      if (k === "?") return run(() => setPanel("keys"));
+      if (k === "escape") return run(() => { s().clearStyle(); s().select([]); });
       if (k === "delete" || k === "backspace") return run(() => { if (selected.length) s().removeSelected(); });
       if (k === "enter" && selected.length === 1) {
         const el = all[at].elements.find((x) => x.id === selected[0]);
@@ -179,7 +215,12 @@ export const Studio: React.FC<Props> = ({ title, theme, onTheme, onRename, onSav
       const text = e.clipboardData?.getData("text/plain") ?? "";
       if (text === CLIP) s().paste();
       else if (files.length) addImages(files);
-      else if (text.trim()) s().addElements([makeText([240, 260, 800, 200], text.trim().slice(0, 5000))]);
+      else if (text.includes("\t")) {
+        // Cells copied from Excel or Google Sheets become a table.
+        const cells = parseText(text).slice(0, 14).map((r) => r.slice(0, 8));
+        s().addElements([{ ...makeTable([100, 160, 1080, Math.min(500, cells.length * 58)], cells), role: undefined }]);
+        toast("Pasted as a table. To chart it, use “Make a chart from this table” on the right.");
+      } else if (text.trim()) s().addElements([makeText([240, 260, 800, 200], text.trim().slice(0, 5000))]);
       else return;
       e.preventDefault();
     };
@@ -214,9 +255,12 @@ export const Studio: React.FC<Props> = ({ title, theme, onTheme, onRename, onSav
   const menuItems: [string, string, () => void, boolean?][] = menu?.on
     ? [
         ["Copy", "Ctrl+C", copy], ["Paste", "Ctrl+V", paste, !clipboard.length], ["Duplicate", "Ctrl+D", duplicateSelected],
+        ["Group", "Ctrl+G", () => useDeckStore.getState().group(), useDeckStore.getState().selected.length < 2], ["Ungroup", "", () => useDeckStore.getState().ungroup(), !slide?.elements.some((e) => e.group && useDeckStore.getState().selected.includes(e.id))],
+        ["Copy style", "", () => useDeckStore.getState().copyStyle()],
         ["Bring to front", "", () => arrange("front")], ["Send to back", "", () => arrange("back")], ["Delete", "Del", removeSelected],
       ]
     : [
+        ["Insert…", "/", () => setPanel("insert")],
         ["Paste", "Ctrl+V", paste, !clipboard.length],
         ["Duplicate slide", "", () => useDeckStore.getState().duplicateSlide(current)],
         ["Delete slide", "", () => useDeckStore.getState().removeSlide(current), slides.length < 2],
@@ -224,13 +268,18 @@ export const Studio: React.FC<Props> = ({ title, theme, onTheme, onRename, onSav
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-background text-foreground" onPointerDownCapture={(e) => { if (menu && !(e.target as HTMLElement).closest("[data-menu]")) setMenu(null); }}>
-      <TopBar title={title} theme={theme} save={state} onRename={onRename} onRetry={flush} onPresent={(from) => setPresenting(from === "start" ? 0 : current)} />
-      <Toolbar palette={palette} onImage={() => setPicker({ kind: "new" })} />
-      <div className="flex min-h-0 flex-1">
+      <TopBar title={title} theme={theme} save={state} onRename={onRename} onRetry={flush} onPresent={(from) => setPresenting(from === "start" ? 0 : current)}
+        view={[
+          { label: "Slide sorter", run: () => setPanel("sorter") }, { label: "Find and replace", hint: "Ctrl+F", run: () => setPanel("find") },
+          { label: "Gridlines", on: gridlines, run: () => setGridlines((g) => !g) }, { label: "Keyboard shortcuts", hint: "?", run: () => setPanel("keys") },
+        ]} />
+      <Toolbar palette={palette} title={title} onImage={() => setPicker({ kind: "new" })} onVideo={() => setPanel("video")} onChart={newChart} onPalette={() => setPanel("insert")} />
+      <div className="relative flex min-h-0 flex-1">
+        {panel === "sorter" && <SlideSorter theme={theme} onClose={() => setPanel(null)} />}
         <SlideRail theme={theme} />
         <main className="flex min-w-0 flex-1 flex-col">
-          <Canvas theme={theme} zoom={zoom} onScale={setScale} onReplaceImage={(id) => setPicker({ kind: "replace", id })} onDropFiles={addImages}
-            onContextMenu={(at, on) => setMenu({ x: Math.min(at.x, window.innerWidth - 210), y: Math.min(at.y, window.innerHeight - 230), on })} />
+          <Canvas theme={theme} zoom={zoom} onScale={setScale} onReplaceImage={(id) => setPicker({ kind: "replace", id })} onEditChart={editChart} gridlines={gridlines} onDropFiles={addImages}
+            onContextMenu={(at, on) => setMenu({ x: Math.min(at.x, window.innerWidth - 210), y: Math.min(at.y, window.innerHeight - 340), on })} />
           <div className="h-20 shrink-0 border-t bg-background">
             <textarea key={slide?.id} aria-label="Speaker notes" placeholder="Click to add speaker notes" value={slide?.notes ?? ""}
               onChange={(e) => useDeckStore.getState().patchSlide(current, { notes: e.target.value }, `notes:${slide?.id}`)}
@@ -247,7 +296,7 @@ export const Studio: React.FC<Props> = ({ title, theme, onTheme, onRename, onSav
             </div>
           </footer>
         </main>
-        <Inspector theme={theme} palette={palette} onTheme={onTheme} onReplaceImage={(id) => setPicker({ kind: "replace", id })} onBackgroundImage={() => setPicker({ kind: "background" })} />
+        <Inspector theme={theme} palette={palette} onTheme={onTheme} onReplaceImage={(id) => setPicker({ kind: "replace", id })} onBackgroundImage={() => setPicker({ kind: "background" })} onEditChart={editChart} onTableToChart={chartFromTable} />
       </div>
       {menu && (
         <div data-menu role="menu" className="fixed z-50 w-48 rounded-lg border bg-popover p-1 text-sm text-popover-foreground shadow-xl" style={{ left: menu.x, top: menu.y }}>
@@ -256,6 +305,11 @@ export const Studio: React.FC<Props> = ({ title, theme, onTheme, onRename, onSav
           ))}
         </div>
       )}
+      <ChartDialog open={!!chart} isNew={!chart?.id} initial={chart?.initial ?? { chart: "column" }} grid={chart?.grid} palette={palette} onClose={() => setChart(null)} onSave={saveChart} />
+      <InsertPalette open={panel === "insert"} theme={theme} onClose={() => setPanel((p) => (p === "insert" ? null : p))} onImage={() => setPicker({ kind: "new" })} onVideo={() => setPanel("video")} onChart={newChart} />
+      <FindReplace open={panel === "find"} onClose={() => setPanel(null)} />
+      <Shortcuts open={panel === "keys"} onClose={() => setPanel(null)} />
+      <VideoDialog open={panel === "video"} onClose={() => setPanel(null)} onVideo={(url) => useDeckStore.getState().addElements([{ id: uuid(), type: "video", x: 320, y: 180, w: 640, h: 360, url, radius: 16 }])} />
       <ImageDialog open={!!picker} prompt={replacing?.type === "image" ? replacing.alt : undefined} onClose={() => setPicker(null)} onImage={pickImage} />
       {presenting !== null && (
         <Present slides={slides} start={presenting} theme={theme} onClose={(id) => {

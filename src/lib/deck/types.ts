@@ -35,6 +35,12 @@ interface ElementBase {
   locked?: boolean;
   shadow?: boolean;
   animation?: EntryAnimation;
+  /** Elements with the same group id are selected and moved together. */
+  group?: string;
+  /** What the element says in its layout ("title", "item.0.text"...). Lets a slide switch layouts. */
+  role?: string;
+  /** Web address, or "slide:<id>" for another slide. */
+  link?: string;
 }
 
 export interface TextStyle {
@@ -71,7 +77,11 @@ export interface ShapeElement extends ElementBase, TextStyle {
   strokeWidth?: number;
   /** Corner radius, for "round". */
   radius?: number;
+  /** Arrow heads, for "line". */
+  arrow?: "end" | "both";
 }
+
+export type ImageFilter = "none" | "grayscale" | "warm" | "cool" | "vivid" | "fade" | "dark";
 
 export interface ImageElement extends ElementBase {
   type: "image";
@@ -79,6 +89,11 @@ export interface ImageElement extends ElementBase {
   alt: string;
   fit?: "cover" | "contain";
   radius?: number;
+  /** Crop: magnification from 1, and the point to keep in view (0..1). */
+  zoom?: number;
+  fx?: number;
+  fy?: number;
+  filter?: ImageFilter;
 }
 
 export interface TableElement extends ElementBase {
@@ -88,12 +103,29 @@ export interface TableElement extends ElementBase {
   size: number;
 }
 
-export type ChartKind = "column" | "bar" | "line" | "area" | "pie" | "doughnut";
+export type ChartKind = "column" | "bar" | "line" | "area" | "pie" | "doughnut" | "radar";
 export interface ChartElement extends ElementBase {
   type: "chart";
   chart: ChartKind;
   labels: string[];
   series: { name: string; values: number[] }[];
+  title?: string;
+  stacked?: boolean;
+  smooth?: boolean;
+  hideValues?: boolean;
+  hideLegend?: boolean;
+  hideGrid?: boolean;
+  prefix?: string;
+  suffix?: string;
+  colors?: DeckColor[];
+  /** The numbers are not the user's own yet: placeholder values, or written by the AI. */
+  origin?: "sample" | "ai";
+}
+
+export interface VideoElement extends ElementBase {
+  type: "video";
+  url: string;
+  radius?: number;
 }
 
 export interface IconElement extends ElementBase {
@@ -103,7 +135,7 @@ export interface IconElement extends ElementBase {
 }
 
 export type DeckElement =
-  | TextElement | ShapeElement | ImageElement | TableElement | ChartElement | IconElement;
+  | TextElement | ShapeElement | ImageElement | TableElement | ChartElement | IconElement | VideoElement;
 
 export interface SlideBackground {
   color?: DeckColor;
@@ -118,6 +150,7 @@ export interface DeckSlide extends Slide {
   notes?: string;
   transition?: SlideTransition;
   hidden?: boolean;
+  footer?: { text?: string; number?: boolean };
 }
 
 export const hasText = (el: DeckElement): el is TextElement | ShapeElement =>

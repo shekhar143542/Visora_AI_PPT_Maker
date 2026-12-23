@@ -28,10 +28,10 @@ export const makeImage = (b: Box, src = "", alt = "", style: Partial<ImageElemen
   ...box(b), type: "image", src, alt, fit: "cover", radius: 20, animation: "fade", ...style,
 });
 export const makeTable = (b: Box, cells: string[][]): TableElement => ({
-  ...box(b), type: "table", cells, header: true, size: 18, animation: "fade",
+  ...box(b), type: "table", role: "table", cells, header: true, size: 18, animation: "fade",
 });
 export const makeChart = (b: Box, chart: NonNullable<SlideSpec["chart"]>): ChartElement => ({
-  ...box(b), type: "chart", chart: chart.type, labels: chart.labels, series: chart.series, animation: "fade",
+  ...box(b), type: "chart", role: "chart", origin: chart.origin, chart: chart.type, labels: chart.labels, series: chart.series, animation: "fade",
 });
 export const makeIcon = (b: Box, icon: string, color: DeckColor = "accent"): IconElement => ({
   ...box(b), type: "icon", icon, color,
@@ -69,7 +69,7 @@ const header = (spec: SlideSpec, w = W, x = M, center = false): Head => {
     y += 22;
     const size = fitSize(spec.title, w, 112, 44, 26, 1.15, true);
     const h = Math.ceil(textHeight(spec.title || "X", size, w, 1.15, true)) + 6;
-    els.push(makeText([x, y, w, h], spec.title, {
+    els.push(makeText([x, y, w, h], spec.title, { role: "title",
       size, bold: true, font: HEADING, lineHeight: 1.15, align, placeholder: "Slide title",
     }));
     y += h + 10;
@@ -78,7 +78,7 @@ const header = (spec: SlideSpec, w = W, x = M, center = false): Head => {
   if (intro) {
     const size = fitSize(intro, w, 120, 21, 14, 1.4);
     const h = Math.min(170, Math.ceil(textHeight(intro, size, w, 1.4)) + 6);
-    els.push(makeText([x, y, w, h], intro, { size, color: "muted", lineHeight: 1.4, align }));
+    els.push(makeText([x, y, w, h], intro, { role: "body", size, color: "muted", lineHeight: 1.4, align }));
     y += h + 6;
   }
   return { els, y: y + 18 };
@@ -92,7 +92,7 @@ const copy = (spec: SlideSpec, b: Box): DeckElement[] => {
   const para = join(spec.subtitle, spec.body);
   const bullets = spec.bullets?.join("\n") ?? "";
   if (!para && !bullets)
-    return spec.body === undefined ? [] : [makeText([x, y, w, Math.min(h, 120)], "", { size: 24, lineHeight: 1.5, placeholder: "Start typing" })];
+    return spec.body === undefined ? [] : [makeText([x, y, w, Math.min(h, 120)], "", { role: "body", size: 24, lineHeight: 1.5, placeholder: "Start typing" })];
   const list = spec.numbered ? "number" : "bullet";
   const heights = (s: number) => ({
     p: para ? textHeight(para, s, w, 1.5) + 8 : 0,
@@ -103,8 +103,8 @@ const copy = (spec: SlideSpec, b: Box): DeckElement[] => {
   while (size > 12 && heights(size).p + heights(size).l + gap > h) size--;
   const { p, l } = heights(size);
   const els: DeckElement[] = [];
-  if (para) els.push(makeText([x, y, w, bullets ? p : Math.min(h, p)], para, { size, lineHeight: 1.5, color: bullets ? "muted" : "text" }));
-  if (bullets) els.push(makeText([x, y + p + gap, w, Math.min(h - p - gap, l)], bullets, { size, list, lineHeight: 1.65 }));
+  if (para) els.push(makeText([x, y, w, bullets ? p : Math.min(h, p)], para, { role: "body", size, lineHeight: 1.5, color: bullets ? "muted" : "text" }));
+  if (bullets) els.push(makeText([x, y + p + gap, w, Math.min(h - p - gap, l)], bullets, { role: "bullets", size, list, lineHeight: 1.65 }));
   return els;
 };
 
@@ -148,7 +148,7 @@ const imageSide = (spec: SlideSpec, side: "left" | "right"): Result => {
   const tx = side === "left" ? iw + 64 : M;
   const tw = 1280 - iw - 64 - M;
   const els: DeckElement[] = [
-    makeImage([ix, 0, iw, 720], spec.image, spec.imagePrompt ?? spec.title ?? "", { radius: 0 }),
+    makeImage([ix, 0, iw, 720], spec.image, spec.imagePrompt ?? spec.title ?? "", { role: "image", radius: 0 }),
   ];
   const size = fitSize(spec.title ?? "", tw, 170, 44, 26, 1.15, true);
   const th = spec.title !== undefined ? Math.ceil(textHeight(spec.title || "X", size, tw, 1.15, true)) + 6 : 0;
@@ -158,7 +158,7 @@ const imageSide = (spec: SlideSpec, side: "left" | "right"): Result => {
   let y = Math.max(56, (720 - (th ? th + 46 : 0) - ch) / 2);
   if (spec.title !== undefined) {
     els.push(makeShape([tx, y, 56, 6], "round", { radius: 3 }));
-    els.push(makeText([tx, y + 22, tw, th], spec.title, { size, bold: true, font: HEADING, lineHeight: 1.15, placeholder: "Slide title" }));
+    els.push(makeText([tx, y + 22, tw, th], spec.title, { role: "title", size, bold: true, font: HEADING, lineHeight: 1.15, placeholder: "Slide title" }));
     y += th + 46;
   }
   content.forEach((e) => els.push({ ...e, y: Math.round(e.y + y) }));
@@ -169,7 +169,7 @@ const hero = (spec: SlideSpec, withImage: boolean): Result => {
   const sub = join(spec.subtitle, spec.body, ...(spec.bullets ?? []));
   const els: DeckElement[] = [];
   const w = withImage ? 580 : 960;
-  if (withImage) els.push(makeImage([740, 0, 540, 720], spec.image, spec.imagePrompt ?? spec.title ?? "", { radius: 0 }));
+  if (withImage) els.push(makeImage([740, 0, 540, 720], spec.image, spec.imagePrompt ?? spec.title ?? "", { role: "image", radius: 0 }));
   else {
     els.push(makeShape([980, -160, 460, 460], "ellipse", { fill: "accentSoft" }));
     els.push(makeShape([1130, 470, 320, 320], "ellipse", { fill: "none", stroke: "accent", strokeWidth: 2, opacity: 0.45 }));
@@ -181,8 +181,8 @@ const hero = (spec: SlideSpec, withImage: boolean): Result => {
   const sh = sub ? Math.min(250, Math.ceil(textHeight(sub, ss, w - 40, 1.45)) + 8) : 0;
   const y = (720 - th - sh - 60) / 2;
   els.push(makeShape([M, y, 88, 8], "round", { radius: 4 }));
-  els.push(makeText([M, y + 34, w, th], title, { size, bold: true, font: HEADING, lineHeight: 1.08, placeholder: "Presentation title" }));
-  if (sub) els.push(makeText([M, y + 34 + th + 18, w - 40, sh], sub, { size: ss, color: "muted", lineHeight: 1.45 }));
+  els.push(makeText([M, y + 34, w, th], title, { role: "title", size, bold: true, font: HEADING, lineHeight: 1.08, placeholder: "Presentation title" }));
+  if (sub) els.push(makeText([M, y + 34 + th + 18, w - 40, sh], sub, { role: "body", size: ss, color: "muted", lineHeight: 1.45 }));
   return { els };
 };
 
@@ -199,8 +199,8 @@ const accentPanel: Builder = (spec) => {
     els: [
       makeShape([-140, 440, 420, 420], "ellipse", { fill: "onAccent", opacity: 0.08 }),
       makeShape([1010, -170, 460, 460], "ellipse", { fill: "onAccent", opacity: 0.1 }),
-      makeText([160, y, 960, th], title, { size, bold: true, font: HEADING, align: "center", color: "onAccent", lineHeight: 1.12, placeholder: "Section title" }),
-      ...(sub ? [makeText([210, y + th + 24, 860, sh], sub, { size: ss, align: "center", color: "onAccent", lineHeight: 1.45, opacity: 0.88 })] : []),
+      makeText([160, y, 960, th], title, { role: "title", size, bold: true, font: HEADING, align: "center", color: "onAccent", lineHeight: 1.12, placeholder: "Section title" }),
+      ...(sub ? [makeText([210, y + th + 24, 860, sh], sub, { role: "body", size: ss, align: "center", color: "onAccent", lineHeight: 1.45, opacity: 0.88 })] : []),
     ],
   };
 };
@@ -214,7 +214,7 @@ const textSlide: Builder = (spec) => {
     const cols = [spec.bullets!.slice(0, half), spec.bullets!.slice(half)].map((b) => b.join("\n"));
     const h = BOTTOM - y;
     const size = commonSize(cols.map((t) => ({ t, w: cw - 36, h })), 24, 13, 1.65);
-    cols.forEach((t, i) => els.push(makeText([M + i * (cw + 56), y, cw, h], t, { size, list: "bullet", lineHeight: 1.65 })));
+    cols.forEach((t, i) => els.push(makeText([M + i * (cw + 56), y, cw, h], t, { role: "bullets", size, list: "bullet", lineHeight: 1.65 })));
   } else {
     // Long lines are hard to read, so keep text to a comfortable width.
     els.push(...copy(spec, [M, y, 1000, BOTTOM - y]));
@@ -247,10 +247,10 @@ const cards: Builder = (spec) => {
     els.push(makeShape([x, by, w, h], "round", { fill: "surface", stroke: "border", strokeWidth: 1, radius: 20, animation: "rise" }));
     if (withIcon) {
       els.push(makeShape([x + pad, by + pad, 54, 54], "round", { fill: "accentSoft", radius: 16, animation: "rise" }));
-      els.push({ ...makeIcon([x + pad + 13, by + pad + 13, 28, 28], item.icon ?? ICON_FALLBACK[i % 6]), animation: "rise" });
+      els.push({ ...makeIcon([x + pad + 13, by + pad + 13, 28, 28], item.icon ?? ICON_FALLBACK[i % 6]), animation: "rise", role: `item.${i}.icon` });
     }
-    if (item.title) els.push(makeText([x + pad, by + pad + top, tw, headH], item.title, { size: ts, bold: true, font: HEADING, lineHeight: 1.2, placeholder: "Heading" }));
-    if (bodies[i]) els.push(makeText([x + pad, by + pad + top + (headH ? headH + 10 : 0), tw, bh], bodies[i], { size: bs, color: "muted", lineHeight: 1.45 }));
+    if (item.title) els.push(makeText([x + pad, by + pad + top, tw, headH], item.title, { role: `item.${i}.title`, size: ts, bold: true, font: HEADING, lineHeight: 1.2, placeholder: "Heading" }));
+    if (bodies[i]) els.push(makeText([x + pad, by + pad + top + (headH ? headH + 10 : 0), tw, bh], bodies[i], { role: `item.${i}.text`, size: bs, color: "muted", lineHeight: 1.45 }));
   });
   return balance(els, from);
 };
@@ -274,12 +274,12 @@ const columns: Builder = (spec) => {
   items.forEach((item, i) => {
     const x = M + i * (w + gap);
     els.push(makeShape([x, y, w, 4], "round", { radius: 2, fill: i ? "border" : "accent" }));
-    if (item.title) els.push(makeText([x, y + 22, w, headH], item.title, { size: ts, bold: true, font: HEADING, lineHeight: 1.2, placeholder: "Heading" }));
+    if (item.title) els.push(makeText([x, y + 22, w, headH], item.title, { role: `item.${i}.title`, size: ts, bold: true, font: HEADING, lineHeight: 1.2, placeholder: "Heading" }));
     const by = y + 22 + (headH ? headH + 12 : 0);
     const { t, l } = bodies[i];
     const pt = t ? Math.min(bh, textHeight(t, bs, w, 1.5) + 8) : 0;
-    if (t) els.push(makeText([x, by, w, l ? pt : bh], t, { size: bs, color: "muted", lineHeight: 1.5 }));
-    if (l) els.push(makeText([x, by + (pt ? pt + 6 : 0), w, bh - pt], l, { size: bs, list: spec.numbered ? "number" : "bullet", lineHeight: 1.6 }));
+    if (t) els.push(makeText([x, by, w, l ? pt : bh], t, { role: `item.${i}.text`, size: bs, color: "muted", lineHeight: 1.5 }));
+    if (l) els.push(makeText([x, by + (pt ? pt + 6 : 0), w, bh - pt], l, { role: `item.${i}.text`, size: bs, list: spec.numbered ? "number" : "bullet", lineHeight: 1.6 }));
   });
   return balance(els, from);
 };
@@ -298,9 +298,9 @@ const images: Builder = (spec) => {
   const bs = commonSize(bodies.map((t) => ({ t, w, h: bh })), 18, 11, 1.4);
   items.forEach((item, i) => {
     const [x, by] = boxes[i];
-    els.push(makeImage([x, by, w, ih], item.image, item.imagePrompt ?? item.title ?? ""));
-    if (item.title) els.push(makeText([x, by + ih + 16, w, headH], item.title, { size: ts, bold: true, font: HEADING, lineHeight: 1.2 }));
-    if (bodies[i]) els.push(makeText([x, by + ih + 18 + headH, w, bh], bodies[i], { size: bs, color: "muted", lineHeight: 1.4 }));
+    els.push(makeImage([x, by, w, ih], item.image, item.imagePrompt ?? item.title ?? "", { role: `item.${i}.image` }));
+    if (item.title) els.push(makeText([x, by + ih + 16, w, headH], item.title, { role: `item.${i}.title`, size: ts, bold: true, font: HEADING, lineHeight: 1.2 }));
+    if (bodies[i]) els.push(makeText([x, by + ih + 18 + headH, w, bh], bodies[i], { role: `item.${i}.text`, size: bs, color: "muted", lineHeight: 1.4 }));
   });
   return { els };
 };
@@ -322,13 +322,13 @@ const stats: Builder = (spec) => {
     els.push(makeShape([x, by, w, h], "round", { fill: "surface", radius: 20, animation: "rise" }));
     els.push(makeShape([x, by + 28, 5, h - 56], "round", { fill: "accent", radius: 3 }));
     let ty = by + 28;
-    els.push(makeText([x + 28, ty, inner, vs * 1.2], item.value ?? "", { size: vs, bold: true, font: HEADING, color: "accent", lineHeight: 1.1, animation: "zoom" }));
+    els.push(makeText([x + 28, ty, inner, vs * 1.2], item.value ?? "", { role: `item.${i}.value`, size: vs, bold: true, font: HEADING, color: "accent", lineHeight: 1.1, animation: "zoom" }));
     ty += vs * 1.2 + 6;
     if (item.title) {
-      els.push(fitted([x + 28, ty, inner, 36], item.title, 21, 13, { bold: true, font: HEADING, lineHeight: 1.2 }));
+      els.push(fitted([x + 28, ty, inner, 36], item.title, 21, 13, { role: `item.${i}.title`, bold: true, font: HEADING, lineHeight: 1.2 }));
       ty += 44;
     }
-    if (texts[i]) els.push(makeText([x + 28, ty, inner, by + h - 24 - ty], texts[i], { size: bs, color: "muted", lineHeight: 1.4 }));
+    if (texts[i]) els.push(makeText([x + 28, ty, inner, by + h - 24 - ty], texts[i], { role: `item.${i}.text`, size: bs, color: "muted", lineHeight: 1.4 }));
   });
   return balance(els, from);
 };
@@ -354,15 +354,15 @@ const steps = (spec: SlideSpec, dated: boolean): Result => {
     const x = M + i * (w + gap);
     const l = label(item, i);
     if (dated) {
-      if (l) els.push(fitted([x, y, w, 42], l, 28, 14, { bold: true, font: HEADING, color: "accent", valign: "bottom", lineHeight: 1.1 }));
+      if (l) els.push(fitted([x, y, w, 42], l, 28, 14, { role: `item.${i}.value`, bold: true, font: HEADING, color: "accent", valign: "bottom", lineHeight: 1.1 }));
       els.push(makeShape([x, cy - 10, 20, 20], "ellipse", { fill: "accent", stroke: "bg", strokeWidth: 4, animation: "zoom" }));
     } else {
       els.push(makeShape([x, cy - 28, 56, 56], "ellipse", {
         paras: [[{ t: l }]], bold: true, font: HEADING, size: l.length > 2 ? 14 : 24, stroke: "bg", strokeWidth: 6, animation: "zoom",
       }));
     }
-    if (item.title) els.push(makeText([x, top, w, headH], item.title, { size: ts, bold: true, font: HEADING, lineHeight: 1.2 }));
-    if (bodies[i]) els.push(makeText([x, top + headH + 10, w, bh], bodies[i], { size: bs, color: "muted", lineHeight: 1.45 }));
+    if (item.title) els.push(makeText([x, top, w, headH], item.title, { role: `item.${i}.title`, size: ts, bold: true, font: HEADING, lineHeight: 1.2 }));
+    if (bodies[i]) els.push(makeText([x, top + headH + 10, w, bh], bodies[i], { role: `item.${i}.text`, size: bs, color: "muted", lineHeight: 1.45 }));
   });
   return balance(els, from);
 };
@@ -384,8 +384,8 @@ const comparison: Builder = (spec) => {
     els.push(makeShape([x, y, w, h], "round", {
       fill: strong ? "accent" : "surface", stroke: strong ? undefined : "border", strokeWidth: strong ? 0 : 1, radius: 24, animation: "rise",
     }));
-    els.push(fitted([x + 36, y + 32, w - 72, 44], item.title ?? "", 28, 15, { bold: true, font: HEADING, color, lineHeight: 1.2, placeholder: "Option" }));
-    els.push(makeText([x + 36, y + 92, w - 72, h - 120], bodies[i], {
+    els.push(fitted([x + 36, y + 32, w - 72, 44], item.title ?? "", 28, 15, { role: `item.${i}.title`, bold: true, font: HEADING, color, lineHeight: 1.2, placeholder: "Option" }));
+    els.push(makeText([x + 36, y + 92, w - 72, h - 120], bodies[i], { role: `item.${i}.text`,
       size: bs, color, lineHeight: 1.6, list: item.bullets && !item.text ? "bullet" : "none",
     }));
   });
@@ -399,14 +399,14 @@ const quote: Builder = (spec) => {
   const els: DeckElement[] = [
     makeShape([0, 0, 16, 720], "rect", { fill: "accent" }),
     makeText([110, 60, 200, 150], "“", { size: 190, bold: true, font: HEADING, color: "accent", lineHeight: 1, animation: "fade" }),
-    fitted([150, 200, 980, h], q, 46, 20, { italic: true, font: HEADING, valign: "middle", lineHeight: 1.35, placeholder: "Quote" }),
+    fitted([150, 200, 980, h], q, 46, 20, { role: "quote", italic: true, font: HEADING, valign: "middle", lineHeight: 1.35, placeholder: "Quote" }),
   ];
   let y = 200 + h + 20;
   if (spec.author) {
-    els.push(makeText([150, y, 980, 34], `— ${spec.author}`, { size: 22, bold: true, font: HEADING, color: "muted" }));
+    els.push(makeText([150, y, 980, 34], `— ${spec.author}`, { role: "author", size: 22, bold: true, font: HEADING, color: "muted" }));
     y += 46;
   }
-  if (extra) els.push(fitted([150, y, 980, 690 - y], extra, 18, 12, { color: "muted" }));
+  if (extra) els.push(fitted([150, y, 980, 690 - y], extra, 18, 12, { role: "body", color: "muted" }));
   return { els };
 };
 
@@ -447,10 +447,10 @@ const builders: Record<LayoutName, Builder> = {
     return {
       background: { color: "#0b0f19" },
       els: [
-        makeImage([0, 0, 1280, 720], s.image, s.imagePrompt ?? s.title ?? "", { radius: 0 }),
+        makeImage([0, 0, 1280, 720], s.image, s.imagePrompt ?? s.title ?? "", { role: "image", radius: 0 }),
         makeShape([0, 0, 1280, 720], "rect", { fill: "#000000", opacity: 0.5 }),
-        fitted([M, 330, 1000, 170], s.title ?? "", 60, 28, { bold: true, font: HEADING, color: "#ffffff", valign: "bottom", lineHeight: 1.1 }),
-        ...(sub ? [fitted([M, 516, 900, 140], sub, 24, 13, { color: "#e5e7eb" })] : []),
+        fitted([M, 330, 1000, 170], s.title ?? "", 60, 28, { role: "title", bold: true, font: HEADING, color: "#ffffff", valign: "bottom", lineHeight: 1.1 }),
+        ...(sub ? [fitted([M, 516, 900, 140], sub, 24, 13, { role: "body", color: "#e5e7eb" })] : []),
       ],
     };
   },
@@ -469,6 +469,8 @@ export const LAYOUT_LABELS: Record<LayoutName, string> = {
 /** Turn content into a designed slide. */
 export const buildSlide = (spec: SlideSpec, order = 0): DeckSlide => {
   const { els, background } = builders[spec.layout](spec);
+  // Everything the layout drew for looks, so a layout change can replace it.
+  els.forEach((e) => { e.role ??= "decor"; });
   return {
     id: uuid(),
     slideName: spec.title ?? LAYOUT_LABELS[spec.layout],
@@ -504,7 +506,7 @@ export const LAYOUT_SAMPLES: Record<LayoutName, SlideSpec> = {
   comparison: { layout: "comparison", title: "Compare", items: [{ title: "Before", bullets: ["First point", "Second point"] }, { title: "After", bullets: ["First point", "Second point"] }] },
   quote: { layout: "quote", quote: "Add a memorable quote here.", author: "Name" },
   table: { layout: "table", title: "Table", table: [["Item", "Detail", "Status"], ["First", "Detail", "Done"], ["Second", "Detail", "Next"], ["Third", "Detail", "Later"]] },
-  chart: { layout: "chart", title: "Chart", chart: { type: "column", labels: ["A", "B", "C", "D"], series: [{ name: "Sample data", values: [40, 65, 50, 80] }] } },
+  chart: { layout: "chart", title: "Chart", chart: { type: "column", labels: ["A", "B", "C", "D"], series: [{ name: "Sample data", values: [40, 65, 50, 80] }], origin: "sample" } },
   closing: { layout: "closing", title: "Thank you", subtitle: "Questions?" },
 };
 export const blankSlide = (): DeckSlide => ({

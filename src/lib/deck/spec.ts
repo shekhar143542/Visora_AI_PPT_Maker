@@ -29,7 +29,7 @@ export interface SlideSpec {
   quote?: string;
   author?: string;
   table?: string[][];
-  chart?: { type: ChartKind; labels: string[]; series: { name: string; values: number[] }[] };
+  chart?: { type: ChartKind; labels: string[]; series: { name: string; values: number[] }[]; origin?: "sample" | "ai" };
   image?: string;
   imagePrompt?: string;
   notes?: string;
@@ -46,7 +46,7 @@ const list = (v: unknown, max: number): string[] | undefined => {
   const out = v.map((x) => str(x, 400)).filter((x): x is string => !!x).slice(0, max);
   return out.length ? out : undefined;
 };
-const CHARTS: ChartKind[] = ["column", "bar", "line", "area", "pie", "doughnut"];
+const CHARTS: ChartKind[] = ["column", "bar", "line", "area", "pie", "doughnut", "radar"];
 
 /** Never trust model output: keep what is well formed and choose a layout that fits it. */
 export const normalizeSpec = (raw: unknown): SlideSpec => {
@@ -85,7 +85,7 @@ export const normalizeSpec = (raw: unknown): SlideSpec => {
         }),
       }));
     if (labels.length && series.length)
-      chart = { type: CHARTS.includes(c.type as ChartKind) ? (c.type as ChartKind) : "column", labels, series };
+      chart = { type: CHARTS.includes(c.type as ChartKind) ? (c.type as ChartKind) : "column", labels, series, origin: "ai" };
   }
 
   const spec: SlideSpec = {

@@ -3,26 +3,23 @@
 import React from "react";
 import {
   AlignCenter, AlignJustify, AlignLeft, AlignRight, AlignVerticalJustifyCenter, AlignVerticalJustifyEnd, AlignVerticalJustifyStart,
-  BarChart3, Baseline, Bold, ChevronDown, Copy, ImagePlus, Italic, List, ListOrdered, Minus, PaintBucket, Plus, Shapes, Smile, Square,
-  Strikethrough, Table2, Trash2, Type, Underline,
+  BarChart3, Baseline, Bold, ChevronDown, Copy, ImagePlus, Italic, List, LayoutGrid, ListOrdered, Minus, Paintbrush, PaintBucket, Plus, Shapes, Smile, Square,
+  Strikethrough, Table2, Trash2, Type, Underline, Video,
 } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { hasText, type ChartKind, type DeckElement, type TextStyle } from "@/lib/deck/types";
-import { makeChart, makeIcon, makeShape, makeTable, makeText } from "@/lib/deck/layouts";
+import { makeIcon, makeShape, makeTable, makeText } from "@/lib/deck/layouts";
 import { resolveColor, type Palette } from "@/lib/deck/palette";
 import { ICONS } from "@/components/deck/icons";
 import { SHAPES, shapePath } from "@/components/deck/shapes";
 import { useDeckStore, type ElementPatch } from "@/store/useDeckStore";
+import { AiPanel } from "./AiPanel";
+import { CHART_TYPES } from "./ChartDialog";
 import { formatSelection } from "./richText";
 import { ColorPicker, Divider, NumberField, selectCls, Tool } from "./ui";
 
-export const FONTS = ["Inter", "Poppins", "Montserrat", "Roboto", "Space Grotesk", "Playfair Display", "Lora", "Merriweather", "Georgia", "Arial", "Courier New"];
-
-const CHART_KINDS: { kind: ChartKind; label: string }[] = [
-  { kind: "column", label: "Column" }, { kind: "bar", label: "Bar" }, { kind: "line", label: "Line" },
-  { kind: "area", label: "Area" }, { kind: "pie", label: "Pie" }, { kind: "doughnut", label: "Doughnut" },
-];
+export const FONTS = ["Inter", "DM Sans", "Poppins", "Montserrat", "Roboto", "Manrope", "Outfit", "Sora", "Urbanist", "Lexend", "Figtree", "Plus Jakarta Sans", "Space Grotesk", "Archivo", "Libre Franklin", "Bricolage Grotesque", "Playfair Display", "Fraunces", "Lora", "Merriweather", "Cormorant Garamond", "DM Serif Display", "Newsreader", "Bitter", "Crimson Pro", "JetBrains Mono", "Georgia", "Arial", "Courier New"];
 
 const TEXT_PRESETS = [
   { label: "Title", cls: "text-xl font-bold", make: () => makeText([80, 80, 1120, 70], "", { size: 48, bold: true, lineHeight: 1.15, placeholder: "Title" }) },
@@ -32,7 +29,14 @@ const TEXT_PRESETS = [
   { label: "Caption", cls: "text-xs text-muted-foreground", make: () => makeText([80, 600, 500, 30], "", { size: 16, color: "muted", placeholder: "Caption" }) },
 ];
 
-const InsertTools: React.FC<{ palette: Palette; onImage: () => void }> = ({ palette, onImage }) => {
+export interface InsertHandlers {
+  onImage: () => void;
+  onVideo: () => void;
+  onChart: (t: { kind: ChartKind; stacked?: boolean; smooth?: boolean }) => void;
+  onPalette: () => void;
+}
+
+const InsertTools: React.FC<InsertHandlers> = ({ onImage, onVideo, onChart, onPalette }) => {
   const add = (el: DeckElement, edit = false) => {
     const s = useDeckStore.getState();
     s.addElements([el]);
@@ -41,6 +45,7 @@ const InsertTools: React.FC<{ palette: Palette; onImage: () => void }> = ({ pale
   const label = "hidden xl:inline text-xs";
   return (
     <>
+      <Tool label="Insert a block ( / )" onClick={onPalette}><LayoutGrid /><span className={label}>Blocks</span></Tool>
       <DropdownMenu>
         <DropdownMenuTrigger asChild><Tool label="Add text"><Type /><span className={label}>Text</span><ChevronDown className="!h-3 !w-3 opacity-50" /></Tool></DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-44" onCloseAutoFocus={(e) => e.preventDefault()}>
@@ -48,6 +53,7 @@ const InsertTools: React.FC<{ palette: Palette; onImage: () => void }> = ({ pale
         </DropdownMenuContent>
       </DropdownMenu>
       <Tool label="Add image" onClick={onImage}><ImagePlus /><span className={label}>Image</span></Tool>
+      <Tool label="Add video" onClick={onVideo}><Video /></Tool>
       <DropdownMenu>
         <DropdownMenuTrigger asChild><Tool label="Add shape"><Shapes /><span className={label}>Shape</span><ChevronDown className="!h-3 !w-3 opacity-50" /></Tool></DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="grid w-56 grid-cols-5 gap-1 p-2">
@@ -72,9 +78,7 @@ const InsertTools: React.FC<{ palette: Palette; onImage: () => void }> = ({ pale
       <DropdownMenu>
         <DropdownMenuTrigger asChild><Tool label="Add chart"><BarChart3 /><span className={label}>Chart</span><ChevronDown className="!h-3 !w-3 opacity-50" /></Tool></DropdownMenuTrigger>
         <DropdownMenuContent align="start">
-          {CHART_KINDS.map(({ kind, label: l }) => (
-            <DropdownMenuItem key={kind} onSelect={() => add(makeChart([240, 160, 800, 440], { type: kind, labels: ["A", "B", "C", "D"], series: [{ name: "Series 1", values: [40, 65, 50, 80] }] }))}>{l}</DropdownMenuItem>
-          ))}
+          {CHART_TYPES.map((t) => <DropdownMenuItem key={t.label} className="gap-2" onSelect={() => setTimeout(() => onChart(t), 0)}><t.icon className="h-4 w-4" />{t.label}</DropdownMenuItem>)}
         </DropdownMenuContent>
       </DropdownMenu>
     </>
@@ -110,10 +114,11 @@ const RUN_KEY = { bold: "b", italic: "i", underline: "u", strike: "s" } as const
 export const boxStyle = (key: "b" | "i" | "u" | "s" | "c", patch: ElementPatch) => (el: DeckElement): ElementPatch =>
   hasText(el) ? { ...patch, paras: el.paras.map((p) => p.map((r) => { const n = { ...r }; delete n[key]; return n; })) } : {};
 
-export const Toolbar: React.FC<{ palette: Palette; onImage: () => void }> = ({ palette, onImage }) => {
+export const Toolbar: React.FC<InsertHandlers & { palette: Palette; title: string }> = ({ palette, title, ...insert }) => {
   const slide = useDeckStore((s) => s.slides[s.current]);
   const selected = useDeckStore((s) => s.selected);
   const editing = useDeckStore((s) => s.editing);
+  const painting = useDeckStore((s) => !!s.styleClip);
   const { patchElements, removeSelected, duplicateSelected, setEditing } = useDeckStore.getState();
   const els = slide?.elements.filter((e) => selected.includes(e.id)) ?? [];
   const texts = els.filter(hasText);
@@ -137,7 +142,9 @@ export const Toolbar: React.FC<{ palette: Palette; onImage: () => void }> = ({ p
 
   return (
     <div className="flex h-11 shrink-0 items-center gap-0.5 overflow-x-auto border-b bg-background px-3" role="toolbar" aria-label="Editing tools">
-      <InsertTools palette={palette} onImage={onImage} />
+      <AiPanel title={title} />
+      <Divider />
+      <InsertTools {...insert} />
       {els.length > 0 && <Divider />}
       {t && (
         <>
@@ -186,6 +193,7 @@ export const Toolbar: React.FC<{ palette: Palette; onImage: () => void }> = ({ p
       {els.length > 0 && (
         <>
           <Divider />
+          <Tool label="Copy style to another object" active={painting} onClick={() => { const st = useDeckStore.getState(); if (painting) st.clearStyle(); else st.copyStyle(); }}><Paintbrush /></Tool>
           <Tool label="Duplicate (Ctrl+D)" onClick={duplicateSelected}><Copy /></Tool>
           <Tool label="Delete" onClick={removeSelected} className="hover:text-red-600"><Trash2 /></Tool>
         </>

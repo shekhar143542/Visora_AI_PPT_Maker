@@ -44,12 +44,13 @@ export type Palette = Record<ThemeToken, string> & {
   gradient?: string;
   chart: string[];
   heading: { font: string; weight: number; scale: number };
+  corners: number;
 };
 
 const cache = new Map<string, Palette>();
 
 export const getPalette = (theme: Theme): Palette => {
-  const key = `${theme.name}|${theme.slideBackgroundColor}|${theme.accentColor}|${theme.fontColor}|${theme.cardColor}|${theme.headingFont}|${theme.headingWeight}|${theme.headingScale}`;
+  const key = `${theme.name}|${theme.slideBackgroundColor}|${theme.accentColor}|${theme.fontColor}|${theme.cardColor}|${theme.headingFont}|${theme.headingWeight}|${theme.headingScale}|${theme.corners}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const bg = theme.slideBackgroundColor;
@@ -63,11 +64,12 @@ export const getPalette = (theme: Theme): Palette => {
     text,
     accent,
     surface,
-    muted: readable(mix(text, bg, 0.32), surface, Math.min(4.5, contrast(light, surface) * 0.85), light),
+    muted: readable(readable(mix(text, bg, 0.32), surface, Math.min(4.5, contrast(light, surface) * 0.85), light), bg, Math.min(4.5, contrast(light, bg) * 0.85), light),
     onAccent: contrast("#ffffff", accent) >= 3 ? "#ffffff" : "#111827",
     border: mix(bg, text, 0.16),
     accentSoft: mix(bg, accent, 0.18),
     gradient: theme.gradientBackground,
+    corners: theme.corners ?? 1,
     heading: { font: theme.headingFont ?? theme.fontFamily, weight: theme.headingWeight ?? 700, scale: theme.headingScale ?? 1 },
     chart: [
       accent,

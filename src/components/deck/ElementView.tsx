@@ -1,13 +1,25 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { ImageIcon } from "lucide-react";
-import type { DeckElement, ImageElement, TableElement, TextStyle } from "@/lib/deck/types";
+import { ImageIcon, Play } from "lucide-react";
+import type { DeckElement, ImageElement, ImageFilter, TableElement, TextStyle, VideoElement } from "@/lib/deck/types";
 import { resolveColor, type Palette } from "@/lib/deck/palette";
 import { isEmptyText } from "@/lib/deck/text";
 import { ChartView } from "./ChartView";
 import { ICONS } from "./icons";
 import { shapePath } from "./shapes";
+import { videoInfo } from "@/lib/deck/video";
+
+export const FILTERS: Record<ImageFilter, string> = {
+  none: "none", grayscale: "grayscale(1)", warm: "sepia(.35) saturate(1.25)", cool: "hue-rotate(-12deg) saturate(.9) brightness(1.04)",
+  vivid: "saturate(1.5) contrast(1.08)", fade: "contrast(.82) brightness(1.12) saturate(.8)", dark: "brightness(.6)",
+};
+
+/** Themes can be sharp or soft. Pills and thin bars keep their round ends. */
+export const cardRadius = (el: { h: number; radius?: number }, palette: Palette) => {
+  const r = el.radius ?? 16;
+  return r * 2 >= el.h - 1 ? r : r * palette.corners;
+};
 
 export const textCss = (s: TextStyle, palette: Palette): React.CSSProperties => ({
   fontSize: s.font === "heading" ? s.size * palette.heading.scale : s.size,
@@ -87,7 +99,12 @@ const ImageView: React.FC<{ el: ImageElement; palette: Palette; interactive?: bo
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img src={el.src} alt={el.alt} draggable={false} onError={() => setFailed(true)}
-      style={{ width: "100%", height: "100%", objectFit: el.fit ?? "cover", borderRadius: radius, display: "block" }} />
+      style={{
+        width: "100%", height: "100%", objectFit: el.fit ?? "cover", display: "block",
+        objectPosition: `${(el.fx ?? 0.5) * 100}% ${(el.fy ?? 0.5) * 100}%`,
+        transform: el.zoom && el.zoom > 1 ? `scale(${el.zoom})` : undefined, transformOrigin: `${(el.fx ?? 0.5) * 100}% ${(el.fy ?? 0.5) * 100}%`,
+        filter: el.filter && el.filter !== "none" ? FILTERS[el.filter] : undefined,
+      }} />
   );
 };
 
@@ -114,6 +131,21 @@ const TableView: React.FC<{ el: TableElement; palette: Palette }> = ({ el, palet
   </table>
 );
 
+const VideoView: React.FC<{ el: VideoElement; palette: Palette }> = ({ el, palette }) => {
+  const info = videoInfo(el.url);
+  return (
+    <div style={{ position: "relative", width: "100%", height: "100%", borderRadius: el.radius ?? 16, overflow: "hidden", background: palette.surface, border: `1px solid ${palette.border}` }}>
+      {info?.poster && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={info.poster} alt="" draggable={false} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+      )}
+      <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <div style={{ width: 84, height: 84, borderRadius: 42, background: palette.accent, color: palette.onAccent, display: "flex", alignItems: "center", justifyContent: "center" }}><Play size={36} fill="currentColor" /></div>
+      </div>
+    </div>
+  );
+};
+
 interface Props {
   el: DeckElement;
   palette: Palette;
@@ -135,12 +167,24 @@ export const ElementView: React.FC<Props> = React.memo(({ el, palette, interacti
     case "shape": {
       if (el.shape === "line") {
         const t = el.strokeWidth ?? 3;
+        if (el.arrow) {
+          const c = resolveColor(el.fill, palette);
+          const y = el.h / 2;
+          const a = t * 1.6 + 7;
+          return (
+            <svg width={el.w} height={el.h} style={{ position: "absolute", inset: 0, overflow: "visible" }}>
+              <line x1={el.arrow === "both" ? a : 0} x2={el.w - a} y1={y} y2={y} stroke={c} strokeWidth={t} />
+              <path d={`M${el.w},${y} l${-a * 1.3},${-a * 0.7} v${a * 1.4} Z`} fill={c} />
+              {el.arrow === "both" && <path d={`M0,${y} l${a * 1.3},${-a * 0.7} v${a * 1.4} Z`} fill={c} />}
+            </svg>
+          );
+        }
         return <div style={{ position: "absolute", left: 0, right: 0, top: "50%", height: t, marginTop: -t / 2, borderRadius: t, background: resolveColor(el.fill, palette) }} />;
       }
       return (
         <>
           <svg width={el.w} height={el.h} style={{ position: "absolute", inset: 0, overflow: "visible", filter: el.shadow ? "drop-shadow(0 10px 18px rgba(0,0,0,.22))" : undefined }}>
-            <path d={shapePath(el.shape, el.w, el.h, el.radius)} fill={resolveColor(el.fill, palette)}
+            <path d={shapePath(el.shape, el.w, el.h, cardRadius(el, palette))} fill={resolveColor(el.fill, palette)}
               stroke={el.stroke ? resolveColor(el.stroke, palette) : "none"} strokeWidth={el.stroke ? el.strokeWidth ?? 2 : 0} strokeLinejoin="round" />
           </svg>
           {!isEmptyText(el.paras) && !hideText && (
@@ -153,11 +197,12 @@ export const ElementView: React.FC<Props> = React.memo(({ el, palette, interacti
     }
     case "image":
       return (
-        <div style={{ width: "100%", height: "100%", borderRadius: el.radius, boxShadow: el.shadow ? "0 14px 34px rgba(0,0,0,.28)" : undefined }}>
+        <div style={{ width: "100%", height: "100%", borderRadius: el.radius, overflow: "hidden", boxShadow: el.shadow ? "0 14px 34px rgba(0,0,0,.28)" : undefined }}>
           <ImageView el={el} palette={palette} interactive={interactive} />
         </div>
       );
     case "table": return <TableView el={el} palette={palette} />;
+    case "video": return <VideoView el={el} palette={palette} />;
     case "chart": return <ChartView el={el} palette={palette} />;
     case "icon": {
       const Icon = ICONS[el.icon] ?? ICONS.sparkles;

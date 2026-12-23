@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight, Maximize, StickyNote, X } from "lucide-react
 import type { Theme } from "@/lib/types";
 import { SLIDE_H, SLIDE_W, type DeckSlide, type SlideTransition } from "@/lib/deck/types";
 import { SlideCanvas } from "@/components/deck/SlideView";
+import { cleanLink } from "@/lib/deck/video";
 import { cn } from "@/lib/utils";
 
 const VARIANTS: Record<SlideTransition, Variants> = {
@@ -107,7 +108,11 @@ export const Present: React.FC<{ slides: DeckSlide[]; start: number; theme: Them
           <motion.div key={slide.id} custom={dir} variants={VARIANTS[kind]} initial="enter" animate="center" exit="exit"
             transition={{ duration: kind === "none" ? 0 : 0.55, ease: [0.22, 1, 0.36, 1] }} className="absolute inset-0">
             <div style={{ transform: `scale(${scale})`, transformOrigin: "0 0", width: SLIDE_W, height: SLIDE_H }}>
-              <SlideCanvas slide={slide} theme={theme} animate />
+              <SlideCanvas slide={slide} theme={theme} animate onLink={(link) => {
+                if (!link.startsWith("slide:")) { const url = cleanLink(link); if (url) window.open(url, "_blank", "noopener,noreferrer"); return; }
+                const to = slides.findIndex((x) => x.id === link.slice(6));
+                if (to >= 0) setIndex([to, to > index ? 1 : -1]);
+              }} />
             </div>
           </motion.div>
         </AnimatePresence>
