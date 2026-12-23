@@ -41,7 +41,9 @@ export const valignCss = (v?: TextStyle["valign"]): React.CSSProperties => ({
   justifyContent: v === "middle" ? "center" : v === "bottom" ? "flex-end" : "flex-start",
 });
 
-const TextBody: React.FC<{ s: TextStyle; palette: Palette; showPlaceholder?: boolean }> = ({ s, palette, showPlaceholder }) => {
+type RenderText = (text: string) => React.ReactNode;
+
+const TextBody: React.FC<{ s: TextStyle; palette: Palette; showPlaceholder?: boolean; renderText?: RenderText }> = ({ s, palette, showPlaceholder, renderText }) => {
   if (isEmptyText(s.paras)) {
     return showPlaceholder && s.placeholder
       ? <div style={{ ...textCss(s, palette), opacity: 0.4 }}>{s.placeholder}</div>
@@ -67,7 +69,7 @@ const TextBody: React.FC<{ s: TextStyle; palette: Palette; showPlaceholder?: boo
                 fontStyle: r.i ? "italic" : undefined,
                 textDecoration: [r.u && "underline", r.s && "line-through"].filter(Boolean).join(" ") || undefined,
                 color: r.c ? resolveColor(r.c, palette) : undefined,
-              }}>{r.t}</span>
+              }}>{renderText ? renderText(r.t) : r.t}</span>
             ))}
           </div>
         );
@@ -109,7 +111,7 @@ const ImageView: React.FC<{ el: ImageElement; palette: Palette; interactive?: bo
   );
 };
 
-const TableView: React.FC<{ el: TableElement; palette: Palette }> = ({ el, palette }) => (
+const TableView: React.FC<{ el: TableElement; palette: Palette; renderText?: RenderText }> = ({ el, palette, renderText }) => (
   <table style={{ width: "100%", height: "100%", borderCollapse: "separate", borderSpacing: 0, tableLayout: "fixed", fontSize: el.size, lineHeight: 1.25, borderRadius: 14, overflow: "hidden", border: `1px solid ${palette.border}` }}>
     <tbody>
       {el.cells.map((row, r) => {
@@ -123,7 +125,7 @@ const TableView: React.FC<{ el: TableElement; palette: Palette }> = ({ el, palet
                 color: head ? palette.onAccent : palette.text,
                 background: head ? palette.accent : r % 2 ? palette.bg : palette.surface,
                 borderTop: r && !head ? `1px solid ${palette.border}` : undefined,
-              }}>{c}</td>
+              }}>{renderText ? renderText(c) : c}</td>
             ))}
           </tr>
         );
@@ -154,15 +156,17 @@ interface Props {
   interactive?: boolean;
   /** Hide the text while it is being edited in place. */
   hideText?: boolean;
+  /** Draws each piece of text, for example with a typing effect. */
+  renderText?: RenderText;
 }
 
 /** Draws one element at its natural size. Positioning is the caller's job. */
-export const ElementView: React.FC<Props> = React.memo(({ el, palette, interactive, hideText }) => {
+export const ElementView: React.FC<Props> = React.memo(({ el, palette, interactive, hideText, renderText }) => {
   switch (el.type) {
     case "text":
       return (
         <div style={{ width: "100%", height: "100%", ...valignCss(el.valign) }}>
-          {!hideText && <TextBody s={el} palette={palette} showPlaceholder={interactive} />}
+          {!hideText && <TextBody s={el} palette={palette} showPlaceholder={interactive} renderText={renderText} />}
         </div>
       );
     case "shape": {
@@ -190,7 +194,7 @@ export const ElementView: React.FC<Props> = React.memo(({ el, palette, interacti
           </svg>
           {!isEmptyText(el.paras) && !hideText && (
             <div style={{ position: "absolute", inset: 0, padding: Math.min(16, el.w * 0.06), ...valignCss(el.valign) }}>
-              <TextBody s={el} palette={palette} />
+              <TextBody s={el} palette={palette} renderText={renderText} />
             </div>
           )}
         </>
@@ -202,7 +206,7 @@ export const ElementView: React.FC<Props> = React.memo(({ el, palette, interacti
           <ImageView el={el} palette={palette} interactive={interactive} />
         </div>
       );
-    case "table": return <TableView el={el} palette={palette} />;
+    case "table": return <TableView el={el} palette={palette} renderText={renderText} />;
     case "video": return <VideoView el={el} palette={palette} />;
     case "chart": return <ChartView el={el} palette={palette} />;
     case "icon": {

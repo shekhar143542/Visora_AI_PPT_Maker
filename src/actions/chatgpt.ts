@@ -3,8 +3,7 @@
 import { client } from '@/lib/prisma'
 import { currentUser } from '@clerk/nextjs/server'
 import OpenAI from 'openai'
-import { aiErrorMessage, createImage, illustrate, writeSlides } from '@/lib/deck/ai'
-import { buildSlide } from '@/lib/deck/layouts'
+import { aiErrorMessage, createImage } from '@/lib/deck/ai'
 
 export const generateCreativePrompt = async (userPrompt: string, slideCount: number = 6) => {
     const openai = new OpenAI({
@@ -65,58 +64,6 @@ export const generateCreativePrompt = async (userPrompt: string, slideCount: num
         return { status: 400, error: 'No content generated' }
     } catch (error) {
         console.error('🔴 ERROR', error)
-        return { status: 500, error: aiErrorMessage(error) }
-    }
-}
-
-export const generateLayouts = async (projectId: string, theme: string) => {
-    try {
-        if (!projectId) {
-            return { status: 400, error: 'Project ID is required' }
-        }
-        const user = await currentUser()
-        if (!user) {
-            return { status: 403, error: 'User not authenticated' }
-        }
-
-        const userExist = await client.user.findUnique({
-            where: { clerkId: user.id },
-        })
-
-        if (!userExist || !userExist.subscription) {
-            return {
-                status: 403,
-                error: !userExist?.subscription
-                    ? 'User does not have an active subscription'
-                    : 'User not found in the database',
-            }
-        }
-
-        const project = await client.project.findUnique({
-            where: { id: projectId, isDeleted: false, userId: userExist.id },
-        })
-
-        if (!project) {
-            return { status: 404, error: 'Project not found' }
-        }
-
-        if (!project.outlines || project.outlines.length === 0) {
-            return { status: 400, error: 'Project does not have any outlines' }
-        }
-
-        console.log(`🟢 Generating layouts for ${project.outlines.length} outlines:`, project.outlines)
-        const specs = await illustrate(await writeSlides(project.title, project.outlines))
-        // Plain JSON: the database column and the browser both need it without undefined values.
-        const slides = JSON.parse(JSON.stringify(specs.map(buildSlide)))
-
-        await client.project.update({
-            where: { id: projectId },
-            data: { slides, themeName: theme },
-        })
-
-        return { status: 200, data: slides }
-    } catch (error) {
-        console.error('🔴 ERROR:', error)
         return { status: 500, error: aiErrorMessage(error) }
     }
 }

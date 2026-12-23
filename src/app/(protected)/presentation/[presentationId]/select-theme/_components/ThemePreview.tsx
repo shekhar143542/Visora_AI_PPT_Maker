@@ -5,7 +5,6 @@ import { useParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { generateLayouts } from "@/actions/chatgpt";
 import { getProjectById, saveDeck, updateTheme } from "@/actions/project";
 import { SlideView } from "@/components/deck/SlideView";
 import { getPalette } from "@/lib/deck/palette";
@@ -15,28 +14,6 @@ import type { Theme } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useSlideStore } from "@/store/useSlideStore";
 import ThemePicker from "./ThemePicker";
-
-const STAGES = ["Reading your outline", "Writing each slide", "Choosing layouts", "Creating images", "Putting it all together"];
-
-const Generating: React.FC<{ theme: Theme }> = ({ theme }) => {
-  const p = getPalette(theme);
-  const [stage, setStage] = useState(0);
-  useEffect(() => {
-    const t = setInterval(() => setStage((s) => Math.min(s + 1, STAGES.length - 1)), 9000);
-    return () => clearInterval(t);
-  }, []);
-  return (
-    <motion.div role="status" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 z-10 flex items-center justify-center rounded-2xl backdrop-blur-md" style={{ background: `${p.bg}cc`, color: p.text }}>
-      <div className="px-6 text-center">
-        <Loader2 className="mx-auto h-8 w-8 animate-spin" style={{ color: p.accent }} />
-        <AnimatePresence mode="wait">
-          <motion.p key={stage} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className="mt-4 text-lg font-semibold">{STAGES[stage]}…</motion.p>
-        </AnimatePresence>
-        <p className="mt-1 text-sm" style={{ color: p.muted }}>This can take a minute or two. Please keep this page open.</p>
-      </div>
-    </motion.div>
-  );
-};
 
 /** The page itself, separate from loading and saving. */
 export const ThemeStudio: React.FC<{
@@ -97,7 +74,6 @@ export const ThemeStudio: React.FC<{
                 </motion.div>
               </AnimatePresence>
             </div>
-            <AnimatePresence>{busy === "ai" && <Generating theme={theme} />}</AnimatePresence>
             {!busy && <>
               <button type="button" aria-label="Previous sample slide" className={cn(arrow, "left-3")} onClick={() => go(-1)}><ChevronLeft className="h-5 w-5" /></button>
               <button type="button" aria-label="Next sample slide" className={cn(arrow, "right-3")} onClick={() => go(1)}><ChevronRight className="h-5 w-5" /></button>
@@ -153,7 +129,9 @@ const ThemePreview = () => {
     setError("");
     const res = await job().catch(() => null);
     if (res?.status === 200) {
-      router.push(`/presentation/${id}`);
+      // A full page load, so that a tab left open since an older version cannot run outdated code.
+      if (kind === "ai") window.location.assign(`/presentation/${id}/generate`);
+      else router.push(`/presentation/${id}`);
       return; // Stay busy until the editor opens.
     }
     setError(res?.error || "Something went wrong. Please try again.");
@@ -166,10 +144,7 @@ const ThemePreview = () => {
   return (
     <ThemeStudio
       title={project.title} outlines={project.outlines} theme={theme} onTheme={choose} onBack={() => router.push("/create-page")} busy={busy} error={error}
-      onGenerate={() => run("ai", async () => {
-        const res = await generateLayouts(id, theme.name);
-        return { status: res.status, error: "error" in res ? res.error : undefined };
-      })}
+      onGenerate={() => run("ai", () => updateTheme(id, theme.name))}
       onOutline={() => run("outline", async () => {
         const themed = await updateTheme(id, theme.name);
         if (themed.status !== 200) return themed;

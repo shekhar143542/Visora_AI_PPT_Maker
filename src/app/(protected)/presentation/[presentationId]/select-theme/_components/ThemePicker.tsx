@@ -117,7 +117,7 @@ const ThemePicker = ({ selected, onSelect, busy, error, slideCount, onGenerate, 
         {error && <p role="alert" className="flex gap-2 rounded-lg bg-red-500/10 px-3 py-2.5 text-sm text-red-700 dark:text-red-300"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</p>}
         <Button className="h-11 w-full gap-2 rounded-xl bg-blue-600 text-[15px] font-semibold text-white shadow-lg shadow-blue-600/20 hover:bg-blue-700" disabled={!!busy || !slideCount} onClick={onGenerate}>
           {busy === "ai" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-          {busy === "ai" ? "Creating your slides…" : `Generate ${slideCount || ""} ${slideCount === 1 ? "slide" : "slides"} with AI`}
+          {busy === "ai" ? "Starting…" : `Generate ${slideCount || ""} ${slideCount === 1 ? "slide" : "slides"} with AI`}
         </Button>
         <Button variant="ghost" className="h-9 w-full gap-2 text-sm text-muted-foreground" disabled={!!busy || !slideCount} onClick={onOutline}>
           {busy === "outline" ? <Loader2 className="h-4 w-4 animate-spin" /> : <PencilLine className="h-4 w-4" />}

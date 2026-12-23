@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // With --turbopack, development files keep the same address when their content changes, and a browser
+  // may go on using an old copy. This adds a new value to every address each time the server starts.
+  ...(process.env.NODE_ENV === "development" && { deploymentId: `dev-${Date.now().toString(36)}` }),
+
   images: {
     domains: ['oaidalleapiprodscus.blob.core.windows.net'],
     dangerouslyAllowSVG: true,

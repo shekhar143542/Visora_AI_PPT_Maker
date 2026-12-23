@@ -6,7 +6,7 @@ import { ICON_NAMES } from "./iconNames";
 
 const TEXT_MODEL = "gpt-4o-2024-11-20";
 const IMAGE_MODEL = "gpt-image-2";
-const MAX_IMAGES = 6;
+export const MAX_IMAGES = 6;
 
 const SYSTEM = `You are an expert presentation writer. You write the content of slides; a design system turns it into visuals.
 Return one JSON object: {"slides": [...]}. Each slide has "layout" plus only the fields that layout uses.
@@ -48,29 +48,32 @@ DESIGN
 
 const client = () => new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
-export const writeSlides = async (title: string, outlines: string[]): Promise<SlideSpec[]> => {
-  const completion = await client().chat.completions.create({
+/** The AI's answer as it is being written, piece by piece. */
+export const streamSlides = async function* (title: string, outlines: string[], signal: AbortSignal): AsyncGenerator<string> {
+  const stream = await client().chat.completions.create({
     model: TEXT_MODEL,
     response_format: { type: "json_object" },
     temperature: 0.6,
-    max_tokens: 12000,
+    max_tokens: 14000,
+    stream: true,
     messages: [
-      { role: "system", content: SYSTEM },
+      {
+        role: "system",
+        content: `${SYSTEM}
+
+ORDER OF FIELDS
+People watch the slides appear while you write. In every slide write "layout" first, then "count" (how many items or bullets the slide will have, when it has any), then the title, then the other visible fields in reading order, then "imagePrompt", and "notes" last.`,
+      },
       {
         role: "user",
         content: `Presentation: ${title}\n\nWrite exactly ${outlines.length} slides, one for each outline item, in this order:\n${outlines.map((o, i) => `${i + 1}. ${o}`).join("\n")}`,
       },
     ],
-  });
-  const choice = completion.choices[0];
-  if (choice?.finish_reason === "length") throw new Error("The presentation is too long. Use fewer slides.");
-  const parsed = JSON.parse(choice?.message?.content ?? "{}") as { slides?: unknown[] };
-  if (!Array.isArray(parsed.slides) || !parsed.slides.length) throw new Error("The AI did not return any slides.");
-  const specs = parsed.slides.slice(0, outlines.length).map(normalizeSpec);
-  // One slide per outline item, even if the model skipped some at the end.
-  outlines.slice(specs.length).forEach((o) => specs.push({ layout: "text", title: o }));
-  specs.forEach((s, i) => { s.title ??= s.layout === "quote" ? undefined : outlines[i]; });
-  return specs;
+  }, { signal });
+  for await (const part of stream) {
+    const d = part.choices[0]?.delta?.content;
+    if (d) yield d;
+  }
 };
 
 const jsonCall = async (system: string, user: string, max_tokens = 3000): Promise<Record<string, unknown>> => {
@@ -157,11 +160,11 @@ const store = async (bytes: Uint8Array, type: string): Promise<string> => {
   return `https://ucarecdn.com/${data.file}/`;
 };
 
-export const createImage = async (prompt: string, portrait = false): Promise<string> => {
+export const createImage = async (prompt: string, portrait = false, signal?: AbortSignal): Promise<string> => {
   const res = await fetch("https://api.openai.com/v1/images/generations", {
     method: "POST",
     headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, "Content-Type": "application/json" },
-    signal: AbortSignal.timeout(120_000),
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(120_000)]) : AbortSignal.timeout(120_000),
     body: JSON.stringify({
       model: IMAGE_MODEL,
       prompt: `Professional editorial photograph for a presentation slide. ${prompt.slice(0, 900)}. Natural light, clean composition, no text, no logos, no watermarks.`,
