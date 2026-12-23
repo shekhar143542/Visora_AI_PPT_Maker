@@ -1,0 +1,29 @@
+{
+  "seconds": 36.53333333333333,
+  "chapters": [
+    {
+      "name": "Describe",
+      "t": 0
+    },
+    {
+      "name": "Outline",
+      "t": 4.43
+    },
+    {
+      "name": "Style",
+      "t": 7.81
+    },
+    {
+      "name": "Generate",
+      "t": 13.71
+    },
+    {
+      "name": "Edit",
+      "t": 23.8
+    },
+    {
+      "name": "Present",
+      "t": 30.54
+    }
+  ]
+}
