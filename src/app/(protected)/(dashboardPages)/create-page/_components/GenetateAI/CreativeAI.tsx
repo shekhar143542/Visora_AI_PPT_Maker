@@ -19,6 +19,8 @@ import { OutlineCard } from "@/lib/types";
 import { v4 as uuid } from "uuid";
 import { createProject } from "@/actions/project";
 import { useSlideStore } from "@/store/useSlideStore";
+import { usePlan } from "@/components/plan/PlanProvider";
+import { FREE, PREMIUM_SLIDES } from "@/lib/plan";
 
 
 type Props = {
@@ -28,6 +30,8 @@ type Props = {
 const CreativeAI = ({onBack}:Props) => {
 
     const router = useRouter();
+    const plan = usePlan();
+    const maxCards = plan.premium ? PREMIUM_SLIDES : FREE.slides;
     // const [currentAiPrompt, setCurrentAiPrompt] = useState('');
     const {
         currentAiPrompt,
@@ -66,10 +70,10 @@ const CreativeAI = ({onBack}:Props) => {
             return 
         }
 
-        if(noOfCards < 1 || noOfCards > 20){
+        if(noOfCards < 1 || noOfCards > maxCards){
             toast.error('Error',
                 {
-                    description: 'Please select a valid number of slides (1-20).',
+                    description: `Please select a valid number of slides (1-${maxCards}).`,
                     duration: 3000,
                 }
             )
@@ -99,10 +103,11 @@ const CreativeAI = ({onBack}:Props) => {
         }else{
             toast.error('Error',
                 {
-                    description:"Failed to generate the outline"
+                    description: res.error ?? "Failed to generate the outline"
                 }
             )
         }
+        plan.reload()
         setIsGenerating(false)
     }
 
@@ -141,7 +146,7 @@ const CreativeAI = ({onBack}:Props) => {
             );
 
             if(res.status!== 200 || !res.data){
-                throw new Error('Failed to create project')
+                throw new Error(res.message ?? 'Failed to create project')
             }
 
             router.push(`/presentation/${res.data.id}/select-theme`)
@@ -164,7 +169,7 @@ const CreativeAI = ({onBack}:Props) => {
 
             console.log(error)
             toast.error('Error',{
-                description: 'Failed to create project',
+                description: error instanceof Error ? error.message : 'Failed to create project',
                 
             })
             
@@ -223,7 +228,7 @@ const CreativeAI = ({onBack}:Props) => {
         <SelectContent
         className="w-fit"
         >
-            {Array.from({ length: 20 }, (_, index) => index + 1).map((num) => (
+            {Array.from({ length: maxCards }, (_, index) => index + 1).map((num) => (
                 <SelectItem key={num} value={num.toString()} className="font-semibold">
                     {num} {num === 1 ? 'Card' : 'Cards'}
                 </SelectItem>
@@ -264,6 +269,13 @@ const CreativeAI = ({onBack}:Props) => {
                 )}
             </Button>
         </div>
+
+        {!plan.premium && (
+            <p className="text-center text-sm text-muted-foreground">
+                Free plan: {plan.left("outlines")} of {FREE.outlines} AI outlines and {plan.left("created")} of {FREE.created} presentations left, up to {FREE.slides} slides each.{" "}
+                <button type="button" className="font-medium text-blue-600 dark:text-blue-400" onClick={() => plan.upgrade()}>See Premium</button>
+            </p>
+        )}
 
         <CardList
          outlines={outlines}

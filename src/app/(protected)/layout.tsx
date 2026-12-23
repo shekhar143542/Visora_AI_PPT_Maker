@@ -1,6 +1,9 @@
 import { onAuthenticateUser } from '@/actions/user'
 import { redirect } from 'next/navigation'
 import React from 'react'
+import { PlanProvider } from '@/components/plan/PlanProvider'
+import { NOTHING_USED } from '@/lib/plan'
+import { planOf } from '@/lib/usage'
 export const dynamic = 'force-dynamic'
 
 type props = {children: React.ReactNode}
@@ -12,9 +15,15 @@ const layout = async (prop: props) => {
     if(!auth.user){
         redirect('/sign-in')
     }
+
+    const { user } = auth;
+    const plan = await planOf(user).catch((e) => {
+        console.error('Reading the plan failed', e);
+        return { premium: !!user.subscription, used: NOTHING_USED };
+    });
   return (
     <div  className='w-full min-h-screen'>
-       {prop.children}
+       <PlanProvider plan={plan}>{prop.children}</PlanProvider>
     </div>
   )
 }

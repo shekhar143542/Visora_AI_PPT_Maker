@@ -7,6 +7,7 @@ import { ArrowRight, Heart, Search, X } from "lucide-react";
 import { SlideView } from "@/components/deck/SlideView";
 import { themeByName } from "@/lib/deck/themes";
 import { CATEGORIES, searchTemplates, templateDeck, TEMPLATES, type Template } from "@/lib/templates";
+import { usePlan } from "@/components/plan/PlanProvider";
 import { useSavedTemplates } from "@/store/useSavedTemplates";
 import { cn } from "@/lib/utils";
 import { TemplateCard } from "./TemplateCard";
@@ -52,17 +53,19 @@ const Spotlight: React.FC<{ list: Template[] }> = ({ list }) => {
   );
 };
 
-type Filter = "All" | "Saved" | Template["category"];
+type Filter = "All" | "Free" | "Saved" | Template["category"];
 
 export const Marketplace: React.FC = () => {
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<Filter>("All");
   const [mood, setMood] = useState<"any" | "light" | "dark">("any");
   const saved = useSavedTemplates((s) => s.ids);
+  const { premium, canUseTemplate } = usePlan();
+  const chips: Filter[] = ["All", ...(premium ? [] : ["Free" as const]), ...CATEGORIES, "Saved"];
   useEffect(() => { useSavedTemplates.persist.rehydrate(); }, []);
 
   const base = useMemo(() => searchTemplates(q).filter((t) => mood === "any" || themeByName(t.themes[0]).type === mood), [q, mood]);
-  const inCat = (c: Filter) => (c === "All" ? base : c === "Saved" ? base.filter((t) => saved.includes(t.id)) : base.filter((t) => t.category === c));
+  const inCat = (c: Filter) => (c === "All" ? base : c === "Free" ? base.filter((t) => canUseTemplate(t.id)) : c === "Saved" ? base.filter((t) => saved.includes(t.id)) : base.filter((t) => t.category === c));
   const shown = inCat(cat);
   const browsing = !q.trim() && cat === "All" && mood === "any";
   const grid = "grid grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4";
@@ -83,13 +86,17 @@ export const Marketplace: React.FC = () => {
           <select aria-label="Style" value={mood} onChange={(e) => setMood(e.target.value as typeof mood)} className="h-11 rounded-xl border bg-background px-3.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><option value="any">Any style</option><option value="light">Light</option><option value="dark">Dark</option></select>
         </div>
         <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none]" role="group" aria-label="Categories">
-          {(["All", ...CATEGORIES, "Saved"] as Filter[]).map((c) => (
+          {chips.map((c) => (
             <button key={c} type="button" aria-pressed={cat === c} onClick={() => setCat(c)} className={cn("inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[13px] font-medium text-muted-foreground transition hover:border-foreground/40 hover:text-foreground", cat === c && "border-transparent bg-foreground text-background hover:text-background")}>
               {c === "Saved" && <Heart className="h-3.5 w-3.5" />}{c}<span className="opacity-55">{inCat(c).length}</span></button>
           ))}
         </div>
       </div>
 
+      {browsing && !premium && (
+        <section aria-label="Free templates"><h2 className="mb-4 text-lg font-semibold tracking-tight">Included in your free plan</h2>
+          <div className={grid}>{inCat("Free").map((t) => <TemplateCard key={t.id} template={t} />)}</div></section>
+      )}
       {browsing ? CATEGORIES.map((c) => (
         <section key={c} aria-label={c}>
           <div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-semibold tracking-tight">{c}</h2>

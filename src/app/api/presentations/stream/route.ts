@@ -6,6 +6,8 @@ import type { SlideSpec } from "@/lib/deck/spec";
 import { completeSpec, picturesOf } from "@/lib/live/draft";
 import { readSlides } from "@/lib/live/partial";
 import type { LiveEvent } from "@/lib/live/protocol";
+import { FREE, LIMIT_MESSAGE } from "@/lib/plan";
+import { giveBack, take } from "@/lib/usage";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,7 +21,6 @@ export async function POST(request: Request) {
   const user = await currentUser();
   const account = user && (await client.user.findUnique({ where: { clerkId: user.id } }));
   if (!account) return refuse(401, "Please sign in again.");
-  if (!account.subscription) return refuse(403, "Generating slides needs an active subscription.");
   const { projectId } = (await request.json().catch(() => ({}))) as { projectId?: unknown };
   const project = typeof projectId === "string" ? await client.project.findFirst({ where: { id: projectId, userId: account.id, isDeleted: false } }) : null;
   if (!project) return refuse(404, "This presentation was not found.");
@@ -27,6 +28,9 @@ export async function POST(request: Request) {
   if (!outlines.length) return refuse(400, "This presentation has no outline yet.");
   // Never write over slides that already exist.
   if (Array.isArray(project.slides) && project.slides.length) return refuse(409, "This presentation already has slides.");
+  const free = !account.subscription;
+  if (free && outlines.length > FREE.slides) return refuse(403, `The free plan makes up to ${FREE.slides} slides. Upgrade to Premium for longer presentations.`);
+  if (!(await take(account, "generations"))) return refuse(403, LIMIT_MESSAGE.generations);
 
   const stop = new AbortController();
   const encoder = new TextEncoder();
@@ -40,7 +44,7 @@ export async function POST(request: Request) {
       const specs: SlideSpec[] = [];
       const ids = outlines.map(() => crypto.randomUUID());
       const pictures: Promise<void>[] = [];
-      let budget = MAX_IMAGES + 2;
+      let budget = free ? FREE.pictures : MAX_IMAGES + 2;
       const deck = () => JSON.parse(JSON.stringify(specs.map((s, i) => ({ ...buildSlide(s, i), id: ids[i] }))));
 
       // One save at a time, always with the newest state. Nothing is saved after the user has left.
@@ -73,7 +77,7 @@ export async function POST(request: Request) {
 
       try {
         let text = "";
-        for await (const d of streamSlides(project.title, outlines, stop.signal)) {
+        for await (const d of streamSlides(project.title, outlines, stop.signal, free ? FREE.pictures : MAX_IMAGES)) {
           text += d;
           send({ t: "text", d });
           // A slide can only have ended where an object closes.
@@ -90,6 +94,7 @@ export async function POST(request: Request) {
       } catch (e) {
         if (!stop.signal.aborted) {
           console.error("🔴 Live generation failed", e);
+          if (!specs.length) await giveBack(account, "generations");
           send({ t: "error", message: aiErrorMessage(e) });
           stop.abort();
         }

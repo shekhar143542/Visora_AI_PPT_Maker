@@ -4,6 +4,8 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FileText, LayoutTemplate, Plus, Search, Trash2 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { usePlan } from "@/components/plan/PlanProvider";
+import { LIMIT_MESSAGE } from "@/lib/plan";
 import { searchTemplates } from "@/lib/templates";
 import { cn } from "@/lib/utils";
 
@@ -13,6 +15,7 @@ type Hit = { key: string; label: string; hint: string; icon: typeof FileText; to
 /** Search across presentations, templates and pages. Opens with Ctrl+K or Cmd+K. */
 export const CommandSearch: React.FC<{ projects: ProjectName[] }> = ({ projects }) => {
   const router = useRouter();
+  const { canCreate, upgrade } = usePlan();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [at, setAt] = useState(0);
@@ -44,7 +47,13 @@ export const CommandSearch: React.FC<{ projects: ProjectName[] }> = ({ projects 
     return list.filter((g) => g.hits.length);
   }, [q, projects]);
   const flat = groups.flatMap((g) => g.hits);
-  const go = (h?: Hit) => { if (h) { setOpen(false); setQ(""); router.push(h.to); } };
+  const go = (h?: Hit) => {
+    if (!h) return;
+    setOpen(false);
+    setQ("");
+    if (h.key === "new" && !canCreate) upgrade(LIMIT_MESSAGE.created);
+    else router.push(h.to);
+  };
 
   return (
     <>

@@ -22,6 +22,8 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
+import { usePlan } from '@/components/plan/PlanProvider'
+import { LIMIT_MESSAGE } from '@/lib/plan'
 
 interface ImportModalProps {
   children: React.ReactNode
@@ -41,6 +43,7 @@ const ImportModal = ({ children }: ImportModalProps) => {
   const [uploadProgress, setUploadProgress] = useState<UploadProgress[]>([])
   const [isUploading, setIsUploading] = useState(false)
   const router = useRouter()
+  const { canCreate, upgrade, reload } = usePlan()
 
   const acceptedFileTypes = [
     { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', ext: '.pptx', label: 'PowerPoint (.pptx)' },
@@ -156,7 +159,8 @@ const ImportModal = ({ children }: ImportModalProps) => {
         })
 
         if (!processResponse.ok) {
-          throw new Error(`Processing failed: ${processResponse.statusText}`)
+          const problem = await processResponse.json().catch(() => null)
+          throw new Error(problem?.error ?? `Processing failed: ${processResponse.statusText}`)
         }
 
         const processResult = await processResponse.json()
@@ -205,6 +209,7 @@ const ImportModal = ({ children }: ImportModalProps) => {
       })
     } finally {
       setIsUploading(false)
+      reload()
     }
   }
 
@@ -236,7 +241,8 @@ const ImportModal = ({ children }: ImportModalProps) => {
   return (
     <>
       <div onClick={() => {
-        setIsOpen(true)
+        if (canCreate) setIsOpen(true)
+        else upgrade(LIMIT_MESSAGE.created)
       }}>
         {children}
       </div>

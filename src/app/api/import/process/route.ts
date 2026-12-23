@@ -149,8 +149,8 @@ export async function POST(request: NextRequest) {
 
     if (projectResult.status !== 200 || !projectResult.data) {
       return NextResponse.json({ 
-        error: 'Failed to create project' 
-      }, { status: 500 })
+        error: projectResult.message || 'Failed to create project' 
+      }, { status: projectResult.status === 403 ? 403 : 500 })
     }
 
     // Clean up uploaded file

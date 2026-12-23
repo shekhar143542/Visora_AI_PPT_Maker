@@ -10,6 +10,8 @@ import { buildSlide } from "@/lib/deck/layouts";
 import { readSpec, rebuild } from "@/lib/deck/relayout";
 import { fitSize, isEmptyText, markdownToParas, plainText, textHeight } from "@/lib/deck/text";
 import { hasText, type DeckElement, type DeckSlide } from "@/lib/deck/types";
+import { usePlan } from "@/components/plan/PlanProvider";
+import { FREE } from "@/lib/plan";
 import { useDeckStore } from "@/store/useDeckStore";
 import { cn } from "@/lib/utils";
 
@@ -52,6 +54,8 @@ const applyTexts = (slide: DeckSlide, slots: Slot[], texts: string[]): DeckSlide
 
 export const AiPanel: React.FC<{ title: string }> = ({ title }) => {
   const [open, setOpen] = useState(false);
+  const plan = usePlan();
+  const none = plan.left("aiEdits") < 1;
   const [tab, setTab] = useState<"edit" | "new">("edit");
   const [ask, setAsk] = useState("");
   const [idea, setIdea] = useState("");
@@ -64,6 +68,7 @@ export const AiPanel: React.FC<{ title: string }> = ({ title }) => {
     setError("");
     const problem = await job().catch(() => "Something went wrong. Please try again.");
     setBusy("");
+    if (!plan.premium) plan.reload();
     if (problem) setError(problem);
     else {
       setOpen(false);
@@ -130,19 +135,23 @@ export const AiPanel: React.FC<{ title: string }> = ({ title }) => {
           <div className="space-y-3">
             <p className="text-xs text-muted-foreground">{count ? `Changes the ${count === 1 ? "selected object" : `${count} selected objects`}.` : "Changes the whole slide. Select an object to change only that."}</p>
             <div className="flex flex-wrap gap-1.5">
-              {QUICK.map(([l, i]) => <button key={l} type="button" disabled={!!busy} onClick={() => words(l, i)} className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs hover:bg-accent disabled:opacity-50">{busy === l && <Loader2 className="h-3 w-3 animate-spin" />}{l}</button>)}
-              <select aria-label="Translate to" disabled={!!busy} value="" onChange={(e) => words("tr", `Translate every text to ${e.target.value}.`)} className="rounded-full border bg-background px-2 py-1 text-xs">
+              {QUICK.map(([l, i]) => <button key={l} type="button" disabled={!!busy || none} onClick={() => words(l, i)} className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs hover:bg-accent disabled:opacity-50">{busy === l && <Loader2 className="h-3 w-3 animate-spin" />}{l}</button>)}
+              <select aria-label="Translate to" disabled={!!busy || none} value="" onChange={(e) => words("tr", `Translate every text to ${e.target.value}.`)} className="rounded-full border bg-background px-2 py-1 text-xs">
                 <option value="">{busy === "tr" ? "Translating…" : "Translate to…"}</option>{LANGS.map((l) => <option key={l}>{l}</option>)}
               </select>
             </div>
             <textarea rows={3} aria-label="Tell the AI what to change" className={box} placeholder={count ? "e.g. Make it sound more friendly" : "e.g. Turn this into a timeline with four steps"} value={ask} disabled={!!busy} onChange={(e) => setAsk(e.target.value)} />
-            <Button className="w-full gap-2" disabled={!ask.trim() || !!busy} onClick={redo}>{busy === "ask" ? <Loader2 className="h-4 w-4 animate-spin" /> : <WandSparkles className="h-4 w-4" />}{busy === "ask" ? "Working…" : "Apply"}</Button>
+            <Button className="w-full gap-2" disabled={!ask.trim() || !!busy || none} onClick={redo}>{busy === "ask" ? <Loader2 className="h-4 w-4 animate-spin" /> : <WandSparkles className="h-4 w-4" />}{busy === "ask" ? "Working…" : "Apply"}</Button>
           </div>
         ) : (
           <div className="space-y-3">
             <textarea rows={6} aria-label="Describe the new slide" className={box} placeholder={"Describe the slide, or paste your own data. For example:\n\nSales by region: North 120, South 95, East 143, West 88"} value={idea} disabled={!!busy} onChange={(e) => setIdea(e.target.value)} />
-            <Button className="w-full gap-2" disabled={!idea.trim() || !!busy} onClick={create}>{busy === "new" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{busy === "new" ? "Creating your slide…" : "Create slide"}</Button>
+            <Button className="w-full gap-2" disabled={!idea.trim() || !!busy || none} onClick={create}>{busy === "new" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{busy === "new" ? "Creating your slide…" : "Create slide"}</Button>
           </div>
+        )}
+        {!plan.premium && (
+          <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">{none ? "You have used all your free AI edits." : `${plan.left("aiEdits")} of ${FREE.aiEdits} free AI edits left.`}{" "}
+            <button type="button" className="font-medium text-blue-600 dark:text-blue-400" onClick={() => { setOpen(false); plan.upgrade(); }}>See Premium</button></p>
         )}
         {error && <p role="alert" className="mt-3 text-sm text-red-600 dark:text-red-400">{error}</p>}
       </PopoverContent>

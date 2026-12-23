@@ -3,6 +3,8 @@ import CreatePageSkeleton from './_components/CreatePage/CreatePageSkeleton'
 import RenderPage from './_components/RenderPage'
 import { onAuthenticateUser } from '@/actions/user'
 import { redirect } from 'next/navigation'
+import { left } from '@/lib/plan'
+import { planOf } from '@/lib/usage'
 
 type Props = {
 
@@ -16,7 +18,8 @@ const Page = async (props:Props) => {
     redirect('/sign-in')
   }
 
-  if(!checkUser.user.subscription){
+  // Everything is used up: the dashboard shows why.
+  if(left(await planOf(checkUser.user), 'created') < 1){
       redirect('/dashboard')
   }
 

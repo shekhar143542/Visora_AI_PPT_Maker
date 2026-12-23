@@ -49,7 +49,7 @@ DESIGN
 const client = () => new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
 /** The AI's answer as it is being written, piece by piece. */
-export const streamSlides = async function* (title: string, outlines: string[], signal: AbortSignal): AsyncGenerator<string> {
+export const streamSlides = async function* (title: string, outlines: string[], signal: AbortSignal, pictures = MAX_IMAGES): AsyncGenerator<string> {
   const stream = await client().chat.completions.create({
     model: TEXT_MODEL,
     response_format: { type: "json_object" },
@@ -59,7 +59,7 @@ export const streamSlides = async function* (title: string, outlines: string[], 
     messages: [
       {
         role: "system",
-        content: `${SYSTEM}
+        content: `${pictures < MAX_IMAGES ? SYSTEM.replace(/- Use imagePrompt on about[^\n]*\n/, `- Only ${pictures} slides may have a picture, and the title slide is one of them. Never use the "images" layout. Every other slide uses a layout without a picture. For each picture, imagePrompt describes one concrete photographic scene with no text in it.\n`) : SYSTEM}
 
 ORDER OF FIELDS
 People watch the slides appear while you write. In every slide write "layout" first, then "count" (how many items or bullets the slide will have, when it has any), then the title, then the other visible fields in reading order, then "imagePrompt", and "notes" last.`,

@@ -9,20 +9,26 @@ import ImportModal from "@/components/import/ImportModal";
 import Projects from "@/components/global/projects";
 import { slideCount, type ProjectItem } from "@/components/global/project-card";
 import { TemplateCard } from "@/components/templates/TemplateCard";
+import { usePlan } from "@/components/plan/PlanProvider";
+import { UsageCard } from "@/components/plan/UsageCard";
+import { isFreeTemplate, LIMIT_MESSAGE } from "@/lib/plan";
 import { TEMPLATES } from "@/lib/templates";
 import useCreativeAIStore from "@/store/useCreativeAIStore";
 import usePromptStore from "@/store/usePromptStore";
 
+const FREE_COUNT = TEMPLATES.filter((t) => isFreeTemplate(t.id)).length;
 const IDEAS = ["Pitch deck for a food delivery startup", "Lesson about the solar system for grade 6", "Quarterly sales review", "Marketing plan for a new café"];
 
-export const Home: React.FC<{ name: string; canCreate: boolean; projects: ProjectItem[] }> = ({ name, canCreate, projects }) => {
+export const Home: React.FC<{ name: string; projects: ProjectItem[] }> = ({ name, projects }) => {
+  const plan = usePlan();
+  const { canCreate } = plan;
   const router = useRouter();
   const [idea, setIdea] = useState("");
   const setPage = usePromptStore((s) => s.setPage);
   const slides = projects.reduce((n, p) => n + slideCount(p), 0);
 
   const start = (page: "creative-ai" | "create-scratch", prompt?: string) => {
-    if (!canCreate) return;
+    if (!canCreate) { plan.upgrade(LIMIT_MESSAGE.created); return; }
     if (prompt) {
       const ai = useCreativeAIStore.getState();
       ai.resetOutlines();
@@ -53,19 +59,19 @@ export const Home: React.FC<{ name: string; canCreate: boolean; projects: Projec
           <p className="text-sm text-white/65">Welcome back, {name}</p>
           <h1 className="mt-1.5 text-balance text-3xl font-semibold tracking-tight sm:text-4xl">What will you present next?</h1>
           <form className="mt-6 flex flex-col gap-2 rounded-2xl bg-white/10 p-2 ring-1 ring-white/20 backdrop-blur-xl transition focus-within:bg-white/[.14] focus-within:ring-white/45 sm:flex-row" onSubmit={(e) => { e.preventDefault(); if (idea.trim()) start("creative-ai", idea.trim()); }}>
-            <input value={idea} onChange={(e) => setIdea(e.target.value)} disabled={!canCreate} maxLength={600} aria-label="Describe your presentation" placeholder="Describe your presentation, and AI will draft it" className="h-11 w-full min-w-0 shrink-0 bg-transparent sm:w-auto sm:flex-1 sm:shrink px-3 text-[15px] text-white outline-none placeholder:text-white/50" />
-            <button type="submit" disabled={!canCreate || !idea.trim()} className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-5 text-sm font-semibold text-[#0b1024] transition hover:bg-white/90 disabled:opacity-60"><Sparkles className="h-4 w-4" />Create outline</button>
+            <input value={idea} onChange={(e) => setIdea(e.target.value)} maxLength={600} aria-label="Describe your presentation" placeholder="Describe your presentation, and AI will draft it" className="h-11 w-full min-w-0 shrink-0 bg-transparent sm:w-auto sm:flex-1 sm:shrink px-3 text-[15px] text-white outline-none placeholder:text-white/50" />
+            <button type="submit" disabled={!idea.trim()} className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-5 text-sm font-semibold text-[#0b1024] transition hover:bg-white/90 disabled:opacity-60"><Sparkles className="h-4 w-4" />Create outline</button>
           </form>
-          {canCreate ? (
-            <div className="mt-4 flex flex-wrap gap-2">{IDEAS.map((i) => <button key={i} type="button" onClick={() => setIdea(i)} className="rounded-full border border-white/20 px-3 py-1.5 text-xs text-white/75 transition hover:border-white/45 hover:text-white">{i}</button>)}</div>
-          ) : <p className="mt-4 text-sm text-white/70">Creating presentations needs an active subscription.</p>}
+          <div className="mt-4 flex flex-wrap gap-2">{IDEAS.map((i) => <button key={i} type="button" onClick={() => setIdea(i)} className="rounded-full border border-white/20 px-3 py-1.5 text-xs text-white/75 transition hover:border-white/45 hover:text-white">{i}</button>)}</div>
         </div>
       </motion.section>
 
+      <UsageCard />
+
       <section aria-label="Quick start" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <button type="button" disabled={!canCreate} className={tile} onClick={() => start("creative-ai")}>{tileBody(Sparkles, "bg-violet-500/15 text-violet-600 dark:text-violet-400", "Generate with AI", "From an idea to slides")}</button>
-        <Link href="/templates" className={tile}>{tileBody(LayoutTemplate, "bg-blue-500/15 text-blue-600 dark:text-blue-400", "Use a template", `${TEMPLATES.length} ready-made designs`)}</Link>
-        <button type="button" disabled={!canCreate} className={tile} onClick={() => start("create-scratch")}>{tileBody(PenLine, "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400", "Write your outline", "You set the structure")}</button>
+        <button type="button" className={tile} onClick={() => start("creative-ai")}>{tileBody(Sparkles, "bg-violet-500/15 text-violet-600 dark:text-violet-400", "Generate with AI", "From an idea to slides")}</button>
+        <Link href="/templates" className={tile}>{tileBody(LayoutTemplate, "bg-blue-500/15 text-blue-600 dark:text-blue-400", "Use a template", plan.premium ? `${TEMPLATES.length} ready-made designs` : `${FREE_COUNT} free, ${TEMPLATES.length} in Premium`)}</Link>
+        <button type="button" className={tile} onClick={() => start("create-scratch")}>{tileBody(PenLine, "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400", "Write your outline", "You set the structure")}</button>
         <ImportModal><button type="button" className={tile}>{tileBody(Upload, "bg-amber-500/15 text-amber-600 dark:text-amber-400", "Import a file", "PowerPoint or PDF")}</button></ImportModal>
       </section>
 
@@ -73,7 +79,7 @@ export const Home: React.FC<{ name: string; canCreate: boolean; projects: Projec
         <div className="mb-4 flex items-end justify-between"><h2 id="tpl-title" className="text-lg font-semibold tracking-tight">Start from a template</h2>
           <Link href="/templates" className="group/all inline-flex items-center gap-1.5 text-sm font-medium text-blue-600 dark:text-blue-400">Browse all<ArrowRight className="h-4 w-4 transition group-hover/all:translate-x-0.5" /></Link></div>
         <div className="-mx-4 flex snap-x gap-5 overflow-x-auto px-4 pb-3 pt-1.5 [scrollbar-width:none] lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0 lg:pb-0">
-          {TEMPLATES.filter((t) => t.featured).slice(0, 4).map((t) => <TemplateCard key={t.id} template={t} className="w-64 shrink-0 snap-start lg:w-auto" />)}
+          {(plan.premium ? TEMPLATES.filter((t) => t.featured) : TEMPLATES.filter((t) => isFreeTemplate(t.id))).slice(0, 4).map((t) => <TemplateCard key={t.id} template={t} className="w-64 shrink-0 snap-start lg:w-auto" />)}
         </div>
       </section>
 

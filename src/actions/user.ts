@@ -2,6 +2,7 @@
 
 import {client} from "@/lib/prisma"
 import { currentUser } from "@clerk/nextjs/server"
+import { planOf } from "@/lib/usage"
 
 export const onAuthenticateUser = async () => {
 
@@ -61,4 +62,10 @@ export const onAuthenticateUser = async () => {
          }
         }
 
+}
+
+/** The signed-in user's plan and what is left of it. */
+export const getMyPlan = async () => {
+    const { user } = await onAuthenticateUser();
+    return user ? planOf(user).catch(() => null) : null;
 }

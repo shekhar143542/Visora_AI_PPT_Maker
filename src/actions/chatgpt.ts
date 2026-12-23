@@ -4,14 +4,27 @@ import { client } from '@/lib/prisma'
 import { currentUser } from '@clerk/nextjs/server'
 import OpenAI from 'openai'
 import { aiErrorMessage, createImage } from '@/lib/deck/ai'
+import { FREE, LIMIT_MESSAGE, PREMIUM_SLIDES } from '@/lib/plan'
+import { giveBack, take } from '@/lib/usage'
 
-export const generateCreativePrompt = async (userPrompt: string, slideCount: number = 6) => {
+const account = async () => {
+    const user = await currentUser()
+    return user && client.user.findUnique({ where: { clerkId: user.id } })
+}
+
+export const generateCreativePrompt = async (userPrompt: string, requested: number = 6) => {
+    const user = await account()
+    if (!user) return { status: 401, error: 'Please sign in again.' }
+    if (typeof userPrompt !== 'string' || !userPrompt.trim()) return { status: 400, error: 'Describe your presentation first.' }
+    const slideCount = Math.max(1, Math.min(user.subscription ? PREMIUM_SLIDES : FREE.slides, Math.floor(Number(requested)) || 6))
+    if (!(await take(user, 'outlines'))) return { status: 403, error: LIMIT_MESSAGE.outlines }
+
     const openai = new OpenAI({
         apiKey: process.env.OPENAI_API_KEY,
     })
 
     const finalPrompt = `
-    Create a coherent and relevant outline for the following prompt: ${userPrompt}.
+    Create a coherent and relevant outline for the following prompt: ${userPrompt.trim().slice(0, 4000)}.
     The outline should consist of exactly ${slideCount} points, with each point written as a single sentence.
     Ensure the outline is well-structured and directly related to the topic. 
     Return the output in the following JSON format:
@@ -56,13 +69,16 @@ export const generateCreativePrompt = async (userPrompt: string, slideCount: num
                 const jsonResponse = JSON.parse(cleanedContent)
                 return { status: 200, data: jsonResponse }
             } catch (error) {
+                await giveBack(user, 'outlines')
                 console.error('Invalid JSON received:', responseContent, error)
                 return { status: 500, error: 'Invalid JSON format received from AI' }
             }
         }
 
+        await giveBack(user, 'outlines')
         return { status: 400, error: 'No content generated' }
     } catch (error) {
+        await giveBack(user, 'outlines')
         console.error('🔴 ERROR', error)
         return { status: 500, error: aiErrorMessage(error) }
     }
@@ -71,9 +87,7 @@ export const generateCreativePrompt = async (userPrompt: string, slideCount: num
 /** One picture for the editor's image dialog. */
 export const generateSlideImage = async (prompt: string): Promise<{ status: number; data?: string; error?: string }> => {
     if (!prompt?.trim()) return { status: 400, error: 'Describe the image first.' }
-    const user = await currentUser()
-    const account = user && (await client.user.findUnique({ where: { clerkId: user.id } }))
-    if (!account?.subscription) return { status: 403, error: 'AI images need an active subscription.' }
+    if (!(await account())?.subscription) return { status: 403, error: 'Creating images with AI is part of Premium.' }
     try {
         return { status: 200, data: await createImage(prompt) }
     } catch (error) {

@@ -3,6 +3,8 @@
 import { client } from "@/lib/prisma";
 import { onAuthenticateUser } from "./user"
 import { OutlineCard } from "@/lib/types";
+import { FREE, LIMIT_MESSAGE } from "@/lib/plan";
+import { giveBack, take } from "@/lib/usage";
 
 export const getAllProjects = async () => {
 
@@ -216,6 +218,12 @@ export const createProject = async (
             }
         }
         
+        const { user } = checkUser;
+        if (!user.subscription && options?.source !== 'imported' && outlines.length > FREE.slides) {
+            return { status: 403, message: `The free plan makes up to ${FREE.slides} slides. Remove some, or upgrade to Premium.` }
+        }
+        if (!(await take(user, 'created'))) return { status: 403, message: LIMIT_MESSAGE.created }
+
         const project = await client.project.create({
             data: {
                 title,
@@ -229,6 +237,9 @@ export const createProject = async (
                 fileSize: options?.fileSize,
                 fileType: options?.fileType,
             },
+        }).catch(async (error) => {
+            await giveBack(user, 'created');
+            throw error;
         });
 
         if(!project) {
@@ -425,11 +436,16 @@ export const duplicateProject = async (projectId: string) => {
     if (!checkUser.user) return { status: 403, error: "Please sign in again." };
     const from = await client.project.findFirst({ where: { id: projectId, userId: checkUser.user.id } });
     if (!from) return { status: 404, error: "Presentation not found." };
+    const { user } = checkUser;
+    if (!(await take(user, "created"))) return { status: 403, error: LIMIT_MESSAGE.created };
     const copy = await client.project.create({
       data: {
         title: `${from.title} (copy)`.slice(0, 200), userId: checkUser.user.id, outlines: from.outlines, themeName: from.themeName, source: from.source,
         ...(from.slides !== null && { slides: from.slides }),
       },
+    }).catch(async (error) => {
+      await giveBack(user, "created");
+      throw error;
     });
     return { status: 200, id: copy.id };
   } catch (error) {

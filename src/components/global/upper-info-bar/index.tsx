@@ -3,13 +3,16 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useTheme } from "next-themes";
-import { Moon, Plus, Sun, Upload } from "lucide-react";
+import { Lock, Moon, Plus, Sun, Upload } from "lucide-react";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import ImportModal from "@/components/import/ImportModal";
+import { usePlan } from "@/components/plan/PlanProvider";
+import { LIMIT_MESSAGE } from "@/lib/plan";
 import { CommandSearch, type ProjectName } from "@/components/dashboard/CommandSearch";
 
-const UpperInfoBar = ({ projects, canCreate }: { projects: ProjectName[]; canCreate: boolean }) => {
+const UpperInfoBar = ({ projects }: { projects: ProjectName[] }) => {
+  const { canCreate, upgrade } = usePlan();
   const { resolvedTheme, setTheme } = useTheme();
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
@@ -25,7 +28,7 @@ const UpperInfoBar = ({ projects, canCreate }: { projects: ProjectName[]; canCre
         <ImportModal><Button variant="outline" className="hidden gap-2 rounded-xl md:inline-flex"><Upload className="h-4 w-4" />Import</Button></ImportModal>
         {canCreate
           ? <Button asChild className="gap-2 rounded-xl bg-blue-600 text-white hover:bg-blue-700"><Link href="/create-page"><Plus className="h-4 w-4" /><span className="hidden sm:inline">New presentation</span></Link></Button>
-          : <Button disabled className="gap-2 rounded-xl"><Plus className="h-4 w-4" /><span className="hidden sm:inline">New presentation</span></Button>}
+          : <Button className="gap-2 rounded-xl bg-blue-600 text-white hover:bg-blue-700" onClick={() => upgrade(LIMIT_MESSAGE.created)}><Lock className="h-4 w-4" /><span className="hidden sm:inline">New presentation</span></Button>}
       </div>
     </header>
   );

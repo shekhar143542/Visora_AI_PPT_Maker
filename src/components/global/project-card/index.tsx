@@ -4,9 +4,11 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Copy, LayoutTemplate, Loader2, MoreHorizontal, PencilLine, RotateCcw, Sparkles, SquareArrowOutUpRight, Trash2, Upload } from "lucide-react";
+import { Copy, LayoutTemplate, Loader2, Lock, MoreHorizontal, PencilLine, RotateCcw, Sparkles, SquareArrowOutUpRight, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import type { JsonValue } from "@prisma/client/runtime/library";
+import { usePlan } from "@/components/plan/PlanProvider";
+import { LIMIT_MESSAGE } from "@/lib/plan";
 import { deleteForever, deleteProject, duplicateProject, recoverProject, renameProject } from "@/actions/project";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -37,6 +39,7 @@ export const slideCount = (p: ProjectItem) => (Array.isArray(p.slides) ? p.slide
 
 const ProjectCard = ({ project: p, view = "grid", trashed = false }: { project: ProjectItem; view?: "grid" | "list"; trashed?: boolean }) => {
   const router = useRouter();
+  const plan = usePlan();
   const [active, setActive] = useState(false);
   const [busy, setBusy] = useState(false);
   const [ask, setAsk] = useState<"trash" | "forever" | "rename" | null>(null);
@@ -52,6 +55,7 @@ const ProjectCard = ({ project: p, view = "grid", trashed = false }: { project: 
     setBusy(false);
     if (res?.status !== 200) { toast.error(res?.error ?? "Something went wrong. Please try again."); return; }
     setAsk(null);
+    plan.reload();
     router.refresh();
     toast.success(done, undo && { action: { label: "Undo", onClick: undo } });
   };
@@ -80,7 +84,7 @@ const ProjectCard = ({ project: p, view = "grid", trashed = false }: { project: 
       <DropdownMenuContent align="end" className="w-44 rounded-xl">
         <DropdownMenuItem className="gap-2" onSelect={() => router.push(href)}><SquareArrowOutUpRight className="h-4 w-4" />Open</DropdownMenuItem>
         <DropdownMenuItem className="gap-2" onSelect={() => { setName(p.title); setTimeout(() => setAsk("rename"), 0); }}><PencilLine className="h-4 w-4" />Rename</DropdownMenuItem>
-        <DropdownMenuItem className="gap-2" onSelect={() => run(() => duplicateProject(p.id), "Copy created")}><Copy className="h-4 w-4" />Duplicate</DropdownMenuItem>
+        <DropdownMenuItem className="gap-2" onSelect={() => (plan.canCreate ? run(() => duplicateProject(p.id), "Copy created") : setTimeout(() => plan.upgrade(LIMIT_MESSAGE.created), 0))}>{plan.canCreate ? <Copy className="h-4 w-4" /> : <Lock className="h-4 w-4" />}Duplicate</DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem className="gap-2 text-red-600 focus:text-red-600 dark:text-red-400" onSelect={() => setTimeout(() => setAsk("trash"), 0)}><Trash2 className="h-4 w-4" />Move to trash</DropdownMenuItem>
       </DropdownMenuContent>

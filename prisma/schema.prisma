@@ -46,3 +46,13 @@ model Project {
   User            User     @relation("OwnedProjects", fields: [userId], references: [id])
   PurchasedBy     User[]   @relation("PurchasedProjects")
 }
+
+/// What a free user has used so far. Kept apart from projects, so deleting one does not give it back.
+model Usage {
+  userId      String   @id @db.Uuid
+  created     Int      @default(0)
+  outlines    Int      @default(0)
+  generations Int      @default(0)
+  aiEdits     Int      @default(0)
+  updatedAt   DateTime @default(now()) @updatedAt
+}

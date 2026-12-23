@@ -14,7 +14,7 @@ const layout = async ({ children }: { children: React.ReactNode }) => {
     <SidebarProvider style={{ "--sidebar-width": "15.5rem" } as React.CSSProperties}>
       <AppSidebar user={user} recentProjects={projects} />
       <SidebarInset className="min-w-0">
-        <UpperInfoBar projects={projects} canCreate={!!user.subscription} />
+        <UpperInfoBar projects={projects} />
         <div className="mx-auto w-full max-w-[1480px] px-4 py-6 lg:px-8 lg:py-8">{children}</div>
       </SidebarInset>
     </SidebarProvider>

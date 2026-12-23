@@ -4,17 +4,23 @@ import { currentUser } from "@clerk/nextjs/server";
 import { client } from "@/lib/prisma";
 import { aiErrorMessage, editSlideSpec, illustrate, rewriteTexts, writeOneSlide } from "@/lib/deck/ai";
 import type { SlideSpec } from "@/lib/deck/spec";
+import { LIMIT_MESSAGE } from "@/lib/plan";
+import { giveBack, take } from "@/lib/usage";
 
 type Result<T> = { data?: T; error?: string };
 
 /** AI calls cost money, so every one checks the account first. */
 const run = async <T>(job: () => Promise<T>): Promise<Result<T>> => {
+  let undo = async () => {};
   try {
     const user = await currentUser();
     const account = user && (await client.user.findUnique({ where: { clerkId: user.id } }));
-    if (!account?.subscription) return { error: "AI tools need an active subscription." };
+    if (!account) return { error: "Please sign in again." };
+    if (!(await take(account, "aiEdits"))) return { error: LIMIT_MESSAGE.aiEdits };
+    undo = () => giveBack(account, "aiEdits");
     return { data: JSON.parse(JSON.stringify(await job())) as T };
   } catch (e) {
+    await undo();
     console.error("🔴 AI edit failed", e);
     return { error: aiErrorMessage(e) };
   }

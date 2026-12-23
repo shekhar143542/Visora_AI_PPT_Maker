@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { onAuthenticateUser } from "@/actions/user";
 import { TemplateDetail } from "@/components/templates/TemplateDetail";
 import { templateById } from "@/lib/templates";
 
@@ -14,6 +13,5 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function Page({ params }: Props) {
   const { templateId } = await params;
   if (!templateById(templateId)) notFound();
-  const { user } = await onAuthenticateUser();
-  return <TemplateDetail key={templateId} id={templateId} canCreate={!!user?.subscription} />;
+  return <TemplateDetail key={templateId} id={templateId} />;
 }

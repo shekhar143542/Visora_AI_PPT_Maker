@@ -1,14 +1,16 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import { Link2, Loader2, Sparkles, Upload } from "lucide-react";
+import { Link2, Loader2, Lock, Sparkles, Upload } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { uploadImage } from "@/lib/deck/upload";
+import { usePlan } from "@/components/plan/PlanProvider";
 import { generateSlideImage } from "@/actions/chatgpt";
 
 export const ImageDialog: React.FC<{ open: boolean; prompt?: string; onClose: () => void; onImage: (src: string, alt: string) => void }> = ({ open, prompt, onClose, onImage }) => {
+  const { premium, upgrade } = usePlan();
   const file = useRef<HTMLInputElement>(null);
   const [url, setUrl] = useState("");
   const [idea, setIdea] = useState<string | null>(null);
@@ -39,7 +41,7 @@ export const ImageDialog: React.FC<{ open: boolean; prompt?: string; onClose: ()
       <DialogContent className="sm:max-w-md" onKeyDown={(e) => e.stopPropagation()}>
         <DialogHeader>
           <DialogTitle>Add image</DialogTitle>
-          <DialogDescription>Upload a picture, paste a link or create one with AI.</DialogDescription>
+          <DialogDescription>{premium ? "Upload a picture, paste a link or create one with AI." : "Upload a picture or paste a link."}</DialogDescription>
         </DialogHeader>
         <button type="button" disabled={!!busy} onClick={() => file.current?.click()}
           className="flex h-28 w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed text-sm text-muted-foreground transition hover:border-blue-500 hover:bg-blue-500/5 disabled:opacity-60">
@@ -59,7 +61,9 @@ export const ImageDialog: React.FC<{ open: boolean; prompt?: string; onClose: ()
           <Input placeholder="Paste an image link" aria-label="Image link" value={url} onChange={(e) => setUrl(e.target.value)} />
           <Button type="submit" variant="outline" disabled={!url.trim() || !!busy}><Link2 className="mr-1.5 h-4 w-4" />Use</Button>
         </form>
-        <form className="space-y-2" onSubmit={(e) => {
+        {!premium ? (
+          <Button variant="outline" className="w-full" disabled={!!busy} onClick={() => { onClose(); upgrade("Creating images with AI is part of Premium."); }}><Lock className="mr-2 h-4 w-4" />Create with AI in Premium</Button>
+        ) : <form className="space-y-2" onSubmit={(e) => {
           e.preventDefault();
           run("ai", async () => {
             const res = await generateSlideImage(text);
@@ -72,7 +76,7 @@ export const ImageDialog: React.FC<{ open: boolean; prompt?: string; onClose: ()
             {busy === "ai" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
             {busy === "ai" ? "Creating… this can take up to a minute" : "Create with AI"}
           </Button>
-        </form>
+        </form>}
         {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       </DialogContent>
     </Dialog>
