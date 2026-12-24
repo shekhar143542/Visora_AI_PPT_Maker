@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Captions, ChevronDown, CircleAlert, Clapperboard, Crown, Download, FileUp, Loader2, Mic, Music as MusicIcon, PenLine, Play, Sparkles, Square, Wand2 } from "lucide-react";
+import { ArrowLeft, Captions, ChevronDown, CircleAlert, Clapperboard, Download, Loader2, Mic, Music as MusicIcon, PenLine, Play, Sparkles, Square, Wand2 } from "lucide-react";
 import { SlideView } from "@/components/deck/SlideView";
+import { DropWords, FeatureBadge, RowAction } from "@/components/plan/Locked";
 import { usePlan } from "@/components/plan/PlanProvider";
 import { Button } from "@/components/ui/button";
 import { plan as timing } from "@/lib/video/render";
@@ -38,7 +39,7 @@ export const VideoMaker: React.FC<{ mine: Mine[] }> = ({ mine }) => {
   const [length, setLength] = useState<Length>("normal");
   const [again, setAgain] = useState(false);
   const [playing, setPlaying] = useState("");
-  const guard = (go: () => void) => (plan.can("video") ? go() : plan.upgrade(VIDEO_LOCKED));
+  const guard = (go: () => void) => plan.use("video", go, VIDEO_LOCKED);
   const { stage, deck, script, options, setOptions } = c;
   const seconds = useMemo(() => { if (!deck || stage !== "edit") return 0; const shots = timing({ say: script, read: deck.info.map((s) => s.text), clips: script.map(() => null) }); const l = shots[shots.length - 1]; return l.at + l.length; }, [deck, script, stage]);
 
@@ -140,7 +141,7 @@ export const VideoMaker: React.FC<{ mine: Mine[] }> = ({ mine }) => {
     <div className="space-y-8">
       <section className="grid overflow-hidden rounded-3xl bg-[#0b1024] text-white shadow-xl shadow-blue-950/20 ring-1 ring-white/10 lg:grid-cols-[1.05fr_1fr]">
         <div className="px-6 py-9 sm:px-10 sm:py-12">
-          <p className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/15 px-3 py-1 text-xs font-medium text-amber-200"><Crown className="h-3.5 w-3.5" />Premium</p>
+          <FeatureBadge feature="video" />
           <h1 className="mt-4 text-balance text-3xl font-semibold tracking-tight sm:text-4xl">AI Video Maker</h1>
           <p className="mt-3 max-w-lg text-[15px] leading-relaxed text-white/75">Turn your slides into a narrated video. No camera, no microphone and no editing.</p>
           <ul className="mt-7 grid gap-x-6 gap-y-3 sm:grid-cols-2">{GIVES.map(([Icon, t]) => <li key={t} className="flex items-start gap-2.5 text-sm text-white/85"><Icon className="mt-0.5 h-4 w-4 shrink-0 text-blue-300" />{t}</li>)}</ul>
@@ -149,14 +150,14 @@ export const VideoMaker: React.FC<{ mine: Mine[] }> = ({ mine }) => {
           <button type="button" onClick={() => guard(() => input.current?.click())} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
             onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f) guard(() => c.openFile(f)); }}
             className={cn("flex h-full min-h-64 w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-10 text-center outline-none transition focus-visible:ring-2 focus-visible:ring-blue-400", over ? "border-blue-400 bg-blue-500/20" : "border-white/25 bg-white/5 hover:border-white/50 hover:bg-white/10")}>
-            <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-[#0b1024]"><FileUp className="h-6 w-6" /></span><span className="mt-5 text-lg font-semibold">{over ? "Drop it here" : "Choose a file for your video"}</span><span className="mt-1 text-sm text-white/65">PowerPoint (.pptx) or PDF, up to 30 slides</span>
+            <DropWords feature="video" over={over} title="Choose a file for your video" text="PowerPoint (.pptx) or PDF, up to 30 slides" />
           </button>
           <input ref={input} type="file" hidden accept=".pptx,.pdf,.ppt" aria-label="Presentation file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) c.openFile(f); }} />
         </div>
       </section>
       {c.error && <Problem>{c.error}</Problem>}
       {mine.length > 0 && <section aria-labelledby="own-title"><h2 id="own-title" className="mb-3 text-lg font-semibold tracking-tight">Or use one you made in Visora</h2>
-        <ul className="divide-y overflow-hidden rounded-2xl border bg-card">{(all ? mine : mine.slice(0, 6)).map((p) => <li key={p.id}><button type="button" onClick={() => guard(() => c.openOwn(p.id))} className="group flex w-full items-center gap-4 px-5 py-3.5 text-left outline-none transition hover:bg-accent focus-visible:bg-accent"><span className="min-w-0 flex-1 truncate text-sm font-medium">{p.title}</span><span className="shrink-0 text-xs text-muted-foreground" suppressHydrationWarning>{timeAgo(p.updatedAt)}</span><span className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-blue-600 dark:text-blue-400">Make video<ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" /></span></button></li>)}</ul>
+        <ul className="divide-y overflow-hidden rounded-2xl border bg-card">{(all ? mine : mine.slice(0, 6)).map((p) => <li key={p.id}><button type="button" onClick={() => guard(() => c.openOwn(p.id))} className="group flex w-full items-center gap-4 px-5 py-3.5 text-left outline-none transition hover:bg-accent focus-visible:bg-accent"><span className="min-w-0 flex-1 truncate text-sm font-medium">{p.title}</span><span className="shrink-0 text-xs text-muted-foreground" suppressHydrationWarning>{timeAgo(p.updatedAt)}</span><RowAction feature="video">Make video</RowAction></button></li>)}</ul>
         {mine.length > 6 && !all && <Button variant="ghost" className="mt-2 gap-1.5" onClick={() => setAll(true)}>Show all {mine.length}<ChevronDown className="h-4 w-4" /></Button>}</section>}
     </div>
   );

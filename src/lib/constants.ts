@@ -65,19 +65,19 @@ export const data = {
         title: "AI Critic",
         url: "/critic",
         icon:ClipboardCheckIcon,
-        premium: true,
+        feature: "critic" as const,
     },
     {
         title: "Rehearsal Coach",
         url: "/rehearsal",
         icon:MicIcon,
-        premium: true,
+        feature: "rehearsal" as const,
     },
     {
         title: "Video Maker",
         url: "/video",
         icon:ClapperboardIcon,
-        premium: true,
+        feature: "video" as const,
     },
     {
         title: "Trash",

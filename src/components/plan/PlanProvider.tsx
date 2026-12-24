@@ -16,6 +16,8 @@ type PlanContext = Plan & {
   left: (what: Counted) => number;
   canUseTemplate: (id: string) => boolean;
   can: (feature: Feature) => boolean;
+  /** Does it when the feature is open. Otherwise it asks once more, because it may just have been opened, and then explains. */
+  use: (feature: Feature, go: () => void, why?: string) => void;
   /** Explain what Premium adds. `why` says what the user just tried to do. */
   upgrade: (why?: string) => void;
   /** Read the usage again after something was used. */
@@ -47,6 +49,13 @@ export const PlanProvider: React.FC<{ plan: Plan; children: React.ReactNode }> =
     if (first.current) { first.current = false; return; }
     reload();
   }, [path, reload]);
+  // Somebody who comes back to this tab sees at once what was opened or closed for them meanwhile.
+  useEffect(() => {
+    let last = 0;
+    const back = () => { if (document.visibilityState === "visible" && Date.now() - last > 4000) { last = Date.now(); reload(); } };
+    window.addEventListener("focus", back); document.addEventListener("visibilitychange", back);
+    return () => { window.removeEventListener("focus", back); document.removeEventListener("visibilitychange", back); };
+  }, [reload]);
 
   const value = useMemo<PlanContext>(() => ({
     ...plan,
@@ -55,6 +64,12 @@ export const PlanProvider: React.FC<{ plan: Plan; children: React.ReactNode }> =
     can: (feature) => plan.features[feature],
     canUseTemplate: (id) => plan.features.templates || isFreeTemplate(id),
     upgrade: (reason = "") => { setWhy(reason); setOpen(true); },
+    use: async (feature, go, reason = "") => {
+      if (plan.features[feature]) { go(); return; }
+      const now = await getMyPlan().catch(() => null);
+      if (now) setPlan(now);
+      if (now?.features[feature]) go(); else { setWhy(reason); setOpen(true); }
+    },
     reload,
   }), [plan, reload]);
 
