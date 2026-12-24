@@ -1,23 +1,16 @@
 import { onAuthenticateUser } from '@/actions/user'
+import { ConnectionProblem } from '@/components/global/connection-problem'
 import { redirect } from 'next/navigation'
 
+export const dynamic = 'force-dynamic'
 
 const AuthCallBackPage = async () => {
-
     const auth = await onAuthenticateUser()
 
-     console.log('Auth response:', auth) // ADD THIS
-
-    if (auth && (auth.status === 200 || auth.status === 201)) {
-        redirect('/dashboard')
-    }
-    else if (auth && (auth.status === 403 || auth.status === 500 || auth.status === 400)) {
-        // redirect to sign in page
-        redirect('/sign-in')
-    }
-
-    return <div>Redirecting...</div>
-  
+    if (auth.user) redirect('/dashboard')
+    // Clerk sends signed-in people straight back here, so only those who are signed out may go to sign in.
+    if (auth.status === 403) redirect('/sign-in')
+    return <ConnectionProblem />
 }
 
 export default AuthCallBackPage

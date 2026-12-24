@@ -1,6 +1,7 @@
 import { onAuthenticateUser } from '@/actions/user'
 import { redirect } from 'next/navigation'
 import React from 'react'
+import { ConnectionProblem } from '@/components/global/connection-problem'
 import { PlanProvider } from '@/components/plan/PlanProvider'
 import { NOTHING_USED } from '@/lib/plan'
 import { planOf } from '@/lib/usage'
@@ -13,7 +14,8 @@ const layout = async (prop: props) => {
     const auth = await onAuthenticateUser();
 
     if(!auth.user){
-        redirect('/sign-in')
+        if(auth.status === 403) redirect('/sign-in')
+        return <ConnectionProblem />
     }
 
     const { user } = auth;

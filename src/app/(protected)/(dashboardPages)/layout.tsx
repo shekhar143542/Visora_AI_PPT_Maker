@@ -4,11 +4,15 @@ import { onAuthenticateUser } from "@/actions/user";
 import { getRecentProjects } from "@/actions/project";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import AppSidebar from "@/components/global/app-sidebar";
+import { ConnectionProblem } from "@/components/global/connection-problem";
 import UpperInfoBar from "@/components/global/upper-info-bar";
 
 const layout = async ({ children }: { children: React.ReactNode }) => {
-  const { user } = await onAuthenticateUser();
-  if (!user) redirect("/sign-in");
+  const { user, status } = await onAuthenticateUser();
+  if (!user) {
+    if (status === 403) redirect("/sign-in");
+    return <ConnectionProblem />;
+  }
   const projects = ((await getRecentProjects()).data ?? []).map(({ id, title }) => ({ id, title }));
   return (
     <SidebarProvider style={{ "--sidebar-width": "15.5rem" } as React.CSSProperties}>

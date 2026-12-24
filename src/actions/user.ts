@@ -56,6 +56,7 @@ export const onAuthenticateUser = async () => {
             }
         }
     } catch (error) {
+         console.warn('Reading the account failed', error instanceof Error ? error.message.trim().split('\n').pop() : error)
          return {   
             status: 500,
             message: 'Internal server error'
