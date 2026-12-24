@@ -5,6 +5,7 @@ import { deckForCritic, saveReviewed } from "@/actions/critic";
 import { deckScore } from "@/lib/critic/measure";
 import { canRedesign, closestThemes, dataOf, isLeftover, needsRedesign, ownNotes, redesignSlide, rewordSlide, sourceOf, type AskFix, type Fixed, type Fixes, type Subject } from "@/lib/critic/repair";
 import type { Report, ReportSlide } from "@/lib/critic/report";
+import { readDeckFile } from "@/lib/critic/open";
 import { MAX_SLIDES, type Finding, type FlowResult, type PictureNote, type SlideReview } from "@/lib/critic/types";
 import { toDeck } from "@/lib/deck/legacy";
 import { featuredThemes, themeByName } from "@/lib/deck/themes";
@@ -161,11 +162,7 @@ export const useCritic = () => {
   const openFile = (file: File) => review(async () => {
     setWarnings([]);
     setProgress({ label: "Reading your file", done: 0, total: 1 });
-    const ext = file.name.split(".").pop()?.toLowerCase();
-    if (ext === "ppt") throw new Error("This is the old PowerPoint format. Open it in PowerPoint, save it as .pptx, then try again.");
-    if (ext !== "pptx" && ext !== "pdf") throw new Error("Please choose a PowerPoint (.pptx) or PDF file.");
-    if (file.size > 100 * 1024 * 1024) throw new Error("This file is larger than 100 MB.");
-    const deck = ext === "pptx" ? await (await import("@/lib/critic/readPptx")).readPptx(file) : await (await import("@/lib/critic/readPdf")).readPdf(file, (done, total) => setProgress({ label: "Reading your file", done, total }));
+    const { deck, ext } = await readDeckFile(file, (done, total) => setProgress({ label: "Reading your file", done, total }));
     if (deck.unread) setWarnings([`${deck.unread} ${deck.unread === 1 ? "picture or chart uses" : "pictures or charts use"} a format that cannot be shown here, so ${deck.unread === 1 ? "it is" : "they are"} missing from this copy.`]);
     return { title: deck.title, slides: deck.slides, sources: deck.sources, look: deck.look, kind: ext, theme: closestThemes(deck.look, featuredThemes)[0] };
   });

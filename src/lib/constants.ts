@@ -1,5 +1,5 @@
 import NavMain from "@/components/global/app-sidebar/nav-main";
-import { ClipboardCheckIcon, HomeIcon, LayoutTemplateIcon, SettingsIcon, TrashIcon } from "lucide-react";
+import { ClipboardCheckIcon, HomeIcon, MicIcon, LayoutTemplateIcon, SettingsIcon, TrashIcon } from "lucide-react";
 import { ComponentGroup, LayoutGroup, LayoutSlides, Theme } from "@/lib/types";
 
 import {
@@ -65,6 +65,12 @@ export const data = {
         title: "AI Critic",
         url: "/critic",
         icon:ClipboardCheckIcon,
+        premium: true,
+    },
+    {
+        title: "Rehearsal Coach",
+        url: "/rehearsal",
+        icon:MicIcon,
         premium: true,
     },
     {

@@ -321,4 +321,7 @@
   .report-checks > div { padding: 10px 14px; }
   .report li:not(.report-card), .report figure, .report-top { break-inside: avoid; }
   .report h3, .report h4 { break-after: avoid; }
+  /* Inside the app, only the report is printed. */
+  body:has(.report.in-app) :is([data-sidebar="sidebar"], [data-sidebar="trigger"], header, [data-sonner-toaster]) { display: none !important; }
+  body:has(.report.in-app) :has(> [data-sidebar="sidebar"]), body:has(.report.in-app) .group.peer { display: none !important; }
 }

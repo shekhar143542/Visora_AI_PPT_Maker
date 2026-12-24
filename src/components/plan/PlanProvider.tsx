@@ -37,6 +37,7 @@ const ROWS: [string, string | false, string][] = [
   ["Personalise templates with AI", false, "Included"],
   ["Create single images with AI", false, "Included"],
   ["AI Presentation Critic", false, "Included"],
+  ["AI Rehearsal Coach", false, "Included"],
 ];
 
 export const PlanProvider: React.FC<{ plan: Plan; children: React.ReactNode }> = ({ plan: initial, children }) => {

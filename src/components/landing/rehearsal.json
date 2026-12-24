@@ -1,0 +1,25 @@
+{
+  "seconds": 59.8,
+  "chapters": [
+    {
+      "name": "Speak",
+      "t": 0
+    },
+    {
+      "name": "Slip",
+      "t": 17.89
+    },
+    {
+      "name": "Report",
+      "t": 31.06
+    },
+    {
+      "name": "Improve",
+      "t": 37.79
+    },
+    {
+      "name": "Repeat",
+      "t": 51.74
+    }
+  ]
+}

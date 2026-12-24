@@ -8,7 +8,7 @@ import { TEMPLATES } from "@/lib/templates/catalog";
 import { cn } from "@/lib/utils";
 import { CriticDemo } from "./CriticDemo";
 import { EndSlide, Numbers, TemplateWall, Themes } from "./Sections";
-import { Tour } from "./Tour";
+import { RehearsalFilm, Tour } from "./Tour";
 import { Waves } from "./Waves";
 import css from "./landing.module.css";
 
@@ -37,7 +37,7 @@ export const Landing: React.FC = () => (
     <header className={css.nav}>
       <div className={css.wrap}>
         <Link href="/" className={css.brand}><Image src="/landing/logo.webp" alt="" width={34} height={34} priority />Visora</Link>
-        <nav className={css.links} aria-label="Main"><a href="#tour">How it works</a><a href="#critic">AI Critic</a><a href="#themes">Themes</a><a href="#templates">Templates</a><a href="#pricing">Pricing</a></nav>
+        <nav className={css.links} aria-label="Main"><a href="#tour">How it works</a><a href="#critic">AI Critic</a><a href="#rehearsal">Rehearsal</a><a href="#themes">Themes</a><a href="#templates">Templates</a><a href="#pricing">Pricing</a></nav>
         <div className={css.right}><SignedOut><Link href="/sign-in" className={css.quiet}>Sign in</Link></SignedOut><Start short className={css.small} /></div>
       </div>
     </header>
@@ -63,6 +63,23 @@ export const Landing: React.FC = () => (
       </section>
 
       <CriticDemo />
+
+      <section id="rehearsal" className={css.rehearsal}>
+        <div className={cn(css.wrap, css.rehearsalHead)}>
+          <h2>Your slides are ready. <br />Now get you ready.</h2>
+          <p className={css.lead}>Practise out loud with the AI Rehearsal Coach. It listens to every word, compares it with your slides, and tells you exactly what to change before the real audience sits down.</p>
+        </div>
+        <RehearsalFilm />
+        <div className={css.wrap}>
+          <dl className={css.rehearsalFacts}>
+            <div><dt>It counts what you can’t hear</dt><dd>Filler words, words a minute, silences over three seconds, and the time you spend on each slide.</dd></div>
+            <div><dt>It knows your slides</dt><dd>You see which points you explained, which you left out, and where you only read aloud.</dd></div>
+            <div><dt>It prepares you for questions</dt><dd>Three questions your audience may ask after exactly this talk, with a hint for each answer.</dd></div>
+          </dl>
+          <p className={css.rehearsalNote}>Works with Visora presentations, PowerPoint and PDF. An outside AI service writes down what you say, and Visora does not keep the recording. Part of <a href="#pricing">Premium</a>.</p>
+        </div>
+      </section>
+
       <Themes />
       <Numbers />
 
@@ -92,7 +109,7 @@ export const Landing: React.FC = () => (
               <ul><li>Presentations<b>{FREE.created} in total</b></li><li>Templates<b>{FREE.templates.length} of {TEMPLATES.length}</b></li><li>Slides in an AI presentation<b>Up to {FREE.slides}</b></li><li>AI pictures<b>Up to {FREE.pictures}</b></li><li>AI edits<b>{FREE.aiEdits} in total</b></li><li>All export formats<b>Included</b></li></ul>
               <Start short className={css.onLight} /></div>
             <div className={css.plan}><h3>Premium</h3><p>For people who present all the time.</p>
-              <ul><li>Presentations<b>Unlimited</b></li><li>Templates<b>All {TEMPLATES.length}</b></li><li>Slides in an AI presentation<b>Up to {PREMIUM_SLIDES}</b></li><li>AI pictures<b>About half the slides</b></li><li>AI edits<b>Unlimited</b></li><li>AI Presentation Critic<b>Included</b></li><li>All export formats<b>Included</b></li></ul>
+              <ul><li>Presentations<b>Unlimited</b></li><li>Templates<b>All {TEMPLATES.length}</b></li><li>Slides in an AI presentation<b>Up to {PREMIUM_SLIDES}</b></li><li>AI pictures<b>About half the slides</b></li><li>AI edits<b>Unlimited</b></li><li>AI Presentation Critic<b>Included</b></li><li>AI Rehearsal Coach<b>Included</b></li><li>All export formats<b>Included</b></li></ul>
               <p className={css.soon}>Not on sale yet</p></div>
           </div></div>
       </section>
