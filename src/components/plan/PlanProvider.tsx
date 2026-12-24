@@ -6,8 +6,8 @@ import { Check, Crown, Minus } from "lucide-react";
 import { getMyPlan } from "@/actions/user";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { FREE, isFreeTemplate, left, PREMIUM_SLIDES, type Counted, type Plan } from "@/lib/plan";
-import { TEMPLATES } from "@/lib/templates";
+import { isFreeTemplate, left, money, PRICE, type Counted, type Plan } from "@/lib/plan";
+import { GROUPS } from "@/lib/pricing";
 
 type PlanContext = Plan & {
   /** False once a free user has created all their presentations. */
@@ -27,19 +27,9 @@ export const usePlan = () => {
   return plan;
 };
 
-const ROWS: [string, string | false, string][] = [
-  ["Presentations", `${FREE.created} in total`, "Unlimited"],
-  ["Templates", `${FREE.templates.length} of ${TEMPLATES.length}`, `All ${TEMPLATES.length}`],
-  ["Slides per AI presentation", `Up to ${FREE.slides}`, `Up to ${PREMIUM_SLIDES}`],
-  ["AI pictures per presentation", `Up to ${FREE.pictures}`, "On about half the slides"],
-  ["AI outlines", `${FREE.outlines} in total`, "Unlimited"],
-  ["AI edits in the editor", `${FREE.aiEdits} in total`, "Unlimited"],
-  ["Personalise templates with AI", false, "Included"],
-  ["Create single images with AI", false, "Included"],
-  ["AI Presentation Critic", false, "Included"],
-  ["AI Rehearsal Coach", false, "Included"],
-  ["AI Video Maker", false, "Included"],
-];
+/** The three AI tools are listed by their own names here. */
+const TOOL: Record<string, string> = { "Review a PowerPoint, PDF or Visora deck": "AI Presentation Critic", "Rehearse out loud": "AI Rehearsal Coach", "Turn a presentation into a video": "AI Video Maker" };
+const ROWS = GROUPS.flatMap((g) => g.rows).filter((r) => r.short).map((r) => [TOOL[r.name] ?? r.name, r.free, r.premium === true ? "Included" : r.premium] as const);
 
 export const PlanProvider: React.FC<{ plan: Plan; children: React.ReactNode }> = ({ plan: initial, children }) => {
   const [plan, setPlan] = useState(initial);
@@ -82,7 +72,7 @@ export const PlanProvider: React.FC<{ plan: Plan; children: React.ReactNode }> =
                   <td className="py-2.5 font-medium"><span className="flex gap-1.5"><Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />{premium}</span></td></tr>
               ))}</tbody>
             </table>
-            <p className="mt-4 rounded-xl bg-muted px-4 py-3 text-sm text-muted-foreground">Premium cannot be bought online yet. Everything you have made stays yours to open, edit and download.</p>
+            <p className="mt-4 rounded-xl bg-muted px-4 py-3 text-sm text-muted-foreground"><span className="font-medium text-foreground">Planned price: {money(PRICE.month)} a month, or {money(PRICE.year)} a year.</span> Premium cannot be bought yet. Everything you have made stays yours to open, edit and download. <a href="/#pricing" target="_blank" className="whitespace-nowrap font-medium text-foreground underline underline-offset-2">Compare the plans</a></p>
             <Button className="mt-4 h-10 w-full rounded-xl" variant="outline" onClick={() => setOpen(false)}>Close</Button>
           </div>
         </DialogContent>

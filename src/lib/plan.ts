@@ -15,6 +15,8 @@ export const FREE = {
   templates: ["project-proposal", "marketing-plan", "lesson-plan", "resume"],
 };
 export const PREMIUM_SLIDES = 20;
+/** AI pictures in one Premium presentation. */
+export const PREMIUM_PICTURES = 6;
 
 /** The things that are counted. */
 export type Counted = "created" | "outlines" | "generations" | "aiEdits";
@@ -30,3 +32,7 @@ export const LIMIT_MESSAGE: Record<Counted, string> = {
   generations: "You have used all free AI generations. Upgrade to Premium to generate more.",
   aiEdits: `You have used your ${FREE.aiEdits} free AI edits. Upgrade to Premium for more.`,
 };
+
+/** The planned price. Nothing can be bought yet: these numbers are only shown. */
+export const PRICE = { sign: "₹", month: 499, year: 4788, onSale: false };
+export const money = (n: number) => `${PRICE.sign}${n.toLocaleString("en-IN")}`;

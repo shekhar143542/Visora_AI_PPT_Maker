@@ -3,10 +3,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { SignedIn, SignedOut } from "@clerk/nextjs";
 import { Download, PenLine, Sparkles } from "lucide-react";
-import { FREE, PREMIUM_SLIDES } from "@/lib/plan";
-import { TEMPLATES } from "@/lib/templates/catalog";
+import { FREE } from "@/lib/plan";
 import { cn } from "@/lib/utils";
 import { CriticDemo } from "./CriticDemo";
+import { Pricing } from "./Pricing";
 import { EndSlide, Numbers, TemplateWall, Themes } from "./Sections";
 import { RehearsalFilm, Tour } from "./Tour";
 import { VideoDemo } from "./VideoDemo";
@@ -104,17 +104,7 @@ export const Landing: React.FC = () => (
           <dl>{FORMATS.map(([name, text]) => <div key={name}><dt>{name}</dt><dd>{text}</dd></div>)}</dl></div>
       </section>
 
-      <section id="pricing" className={cn(css.light, css.plans)}>
-        <div className={css.wrap}><h2>Start without paying</h2>
-          <div className={css.plansGrid}>
-            <div className={css.plan}><h3>Free</h3><p>Enough to make something real.</p>
-              <ul><li>Presentations<b>{FREE.created} in total</b></li><li>Templates<b>{FREE.templates.length} of {TEMPLATES.length}</b></li><li>Slides in an AI presentation<b>Up to {FREE.slides}</b></li><li>AI pictures<b>Up to {FREE.pictures}</b></li><li>AI edits<b>{FREE.aiEdits} in total</b></li><li>All export formats<b>Included</b></li></ul>
-              <Start short className={css.onLight} /></div>
-            <div className={css.plan}><h3>Premium</h3><p>For people who present all the time.</p>
-              <ul><li>Presentations<b>Unlimited</b></li><li>Templates<b>All {TEMPLATES.length}</b></li><li>Slides in an AI presentation<b>Up to {PREMIUM_SLIDES}</b></li><li>AI pictures<b>About half the slides</b></li><li>AI edits<b>Unlimited</b></li><li>AI Presentation Critic<b>Included</b></li><li>AI Rehearsal Coach<b>Included</b></li><li>AI Video Maker<b>Included</b></li><li>All export formats<b>Included</b></li></ul>
-              <p className={css.soon}>Not on sale yet</p></div>
-          </div></div>
-      </section>
+      <Pricing start={<Start short className={css.onLight} />} />
 
       <section className={css.end}>
         <Waves />

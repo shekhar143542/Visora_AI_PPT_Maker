@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import { PREMIUM_PICTURES } from "@/lib/plan";
 import { LAYOUTS, normalizeSpec, type SlideSpec } from "./spec";
 import { ICON_NAMES } from "./iconNames";
 
@@ -6,7 +7,7 @@ import { ICON_NAMES } from "./iconNames";
 
 export const TEXT_MODEL = "gpt-4o-2024-11-20";
 const IMAGE_MODEL = "gpt-image-2";
-export const MAX_IMAGES = 6;
+export const MAX_IMAGES = PREMIUM_PICTURES;
 
 const SYSTEM = `You are an expert presentation writer. You write the content of slides; a design system turns it into visuals.
 Return one JSON object: {"slides": [...]}. Each slide has "layout" plus only the fields that layout uses.
