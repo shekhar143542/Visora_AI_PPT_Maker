@@ -93,6 +93,9 @@ const toCanvases = async (slides: DeckSlide[], theme: Theme, scale: number, prog
   }).finally(() => fix.remove());
 };
 
+/** One small picture of a slide, for the AI to look at. */
+export const slideShot = async (slide: DeckSlide, theme: Theme): Promise<string> => (await toCanvases([slide], theme, 1.1))[0].toDataURL("image/jpeg", 0.8);
+
 /* ------------------------------------------------------------------ PowerPoint */
 
 const IN = 1 / 96; // 1280 px = 13.333 in

@@ -56,3 +56,14 @@ model Usage {
   aiEdits     Int      @default(0)
   updatedAt   DateTime @default(now()) @updatedAt
 }
+
+/// A review from the AI Critic that anyone with the link can read. Deleting the row stops the sharing.
+model SharedReport {
+  id        String   @id
+  userId    String   @db.Uuid
+  title     String
+  data      Json
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}

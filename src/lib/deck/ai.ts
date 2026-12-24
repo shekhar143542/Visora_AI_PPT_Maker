@@ -4,7 +4,7 @@ import { ICON_NAMES } from "./iconNames";
 
 /** Server only. The AI decides what each slide says; layouts.ts decides how it looks. */
 
-const TEXT_MODEL = "gpt-4o-2024-11-20";
+export const TEXT_MODEL = "gpt-4o-2024-11-20";
 const IMAGE_MODEL = "gpt-image-2";
 export const MAX_IMAGES = 6;
 
@@ -46,11 +46,11 @@ DESIGN
 - Use imagePrompt on about half of the slides, at most ${MAX_IMAGES} in total. Describe one concrete photographic scene with no text in it.
 - icon is one of: ${ICON_NAMES.join(", ")}.`;
 
-const client = () => new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+export const openai = () => new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
 /** The AI's answer as it is being written, piece by piece. */
 export const streamSlides = async function* (title: string, outlines: string[], signal: AbortSignal, pictures = MAX_IMAGES): AsyncGenerator<string> {
-  const stream = await client().chat.completions.create({
+  const stream = await openai().chat.completions.create({
     model: TEXT_MODEL,
     response_format: { type: "json_object" },
     temperature: 0.6,
@@ -77,14 +77,15 @@ People watch the slides appear while you write. In every slide write "layout" fi
 };
 
 const jsonCall = async (system: string, user: string, max_tokens = 3000): Promise<Record<string, unknown>> => {
-  const res = await client().chat.completions.create({
+  const res = await openai().chat.completions.create({
     model: TEXT_MODEL, response_format: { type: "json_object" }, temperature: 0.5, max_tokens,
     messages: [{ role: "system", content: system }, { role: "user", content: user }],
   });
   return JSON.parse(res.choices[0]?.message?.content ?? "{}") as Record<string, unknown>;
 };
 
-const ONE = SYSTEM.replace(/^[\s\S]*?LAYOUTS/, "LAYOUTS").replace(/- Vary the layouts[^\n]*\n/, "").replace(/- Use imagePrompt on about[^\n]*\n/, "- Give imagePrompt only for layouts that show a picture. Describe one concrete photographic scene with no text in it.\n");
+/** The slide format, for prompts about a single slide. */
+export const ONE = SYSTEM.replace(/^[\s\S]*?LAYOUTS/, "LAYOUTS").replace(/- Vary the layouts[^\n]*\n/, "").replace(/- Use imagePrompt on about[^\n]*\n/, "- Give imagePrompt only for layouts that show a picture. Describe one concrete photographic scene with no text in it.\n");
 
 /** Apply an instruction such as "make it shorter" to one slide. */
 export const editSlideSpec = async (spec: SlideSpec, instruction: string, deckTitle: string): Promise<SlideSpec> => {

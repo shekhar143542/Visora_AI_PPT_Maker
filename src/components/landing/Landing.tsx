@@ -90,7 +90,7 @@ export const Landing: React.FC = () => (
               <ul><li>Presentations<b>{FREE.created} in total</b></li><li>Templates<b>{FREE.templates.length} of {TEMPLATES.length}</b></li><li>Slides in an AI presentation<b>Up to {FREE.slides}</b></li><li>AI pictures<b>Up to {FREE.pictures}</b></li><li>AI edits<b>{FREE.aiEdits} in total</b></li><li>All export formats<b>Included</b></li></ul>
               <Start short className={css.onLight} /></div>
             <div className={css.plan}><h3>Premium</h3><p>For people who present all the time.</p>
-              <ul><li>Presentations<b>Unlimited</b></li><li>Templates<b>All {TEMPLATES.length}</b></li><li>Slides in an AI presentation<b>Up to {PREMIUM_SLIDES}</b></li><li>AI pictures<b>About half the slides</b></li><li>AI edits<b>Unlimited</b></li><li>All export formats<b>Included</b></li></ul>
+              <ul><li>Presentations<b>Unlimited</b></li><li>Templates<b>All {TEMPLATES.length}</b></li><li>Slides in an AI presentation<b>Up to {PREMIUM_SLIDES}</b></li><li>AI pictures<b>About half the slides</b></li><li>AI edits<b>Unlimited</b></li><li>AI Presentation Critic<b>Included</b></li><li>All export formats<b>Included</b></li></ul>
               <p className={css.soon}>Not on sale yet</p></div>
           </div></div>
       </section>

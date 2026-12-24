@@ -306,3 +306,19 @@
 @media (prefers-reduced-motion: reduce) {
   .deck-in, .deck-slide-enter { animation: none; }
 }
+
+/* A shared report on paper: slide and problems side by side, nothing cut in two where it can be avoided. */
+@page report { size: A4 portrait; margin: 11mm; }
+@media print {
+  html:has(.report) { background: #fff !important; color-scheme: light !important; }
+  body:has(.report) { background: #fff !important; }
+  .report { page: report; min-height: 0; zoom: .74; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .report main { max-width: none; padding: 0; }
+  .report-card { box-shadow: none !important; }
+  .report-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) !important; }
+  .report-after { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  .report-checks { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+  .report-checks > div { padding: 10px 14px; }
+  .report li:not(.report-card), .report figure, .report-top { break-inside: avoid; }
+  .report h3, .report h4 { break-after: avoid; }
+}
