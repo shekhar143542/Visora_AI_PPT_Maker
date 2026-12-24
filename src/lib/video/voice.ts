@@ -4,7 +4,7 @@ import { alike } from "./check";
 import { VOICE_RATE } from "./types";
 
 /** Each has its own free allowance, so the next one takes over when one is used up. */
-const SPEAKERS = ["gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview", "gemini-3.8-flash-lite-tts", "gemini-2.5-flash-preview-tts"];
+const SPEAKERS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-2.5-flash-preview-tts", "gemini-3.1-flash-tts-preview"];
 
 /** Takes the sound out of a WAV file. Some voices send it bare. */
 const samplesOf = (b: Buffer): Buffer | null => {

@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { CriticDemo } from "./CriticDemo";
 import { EndSlide, Numbers, TemplateWall, Themes } from "./Sections";
 import { RehearsalFilm, Tour } from "./Tour";
+import { VideoDemo } from "./VideoDemo";
 import { Waves } from "./Waves";
 import css from "./landing.module.css";
 
@@ -37,7 +38,7 @@ export const Landing: React.FC = () => (
     <header className={css.nav}>
       <div className={css.wrap}>
         <Link href="/" className={css.brand}><Image src="/landing/logo.webp" alt="" width={34} height={34} priority />Visora</Link>
-        <nav className={css.links} aria-label="Main"><a href="#tour">How it works</a><a href="#critic">AI Critic</a><a href="#rehearsal">Rehearsal</a><a href="#themes">Themes</a><a href="#templates">Templates</a><a href="#pricing">Pricing</a></nav>
+        <nav className={css.links} aria-label="Main"><a href="#tour">How it works</a><a href="#critic">AI Critic</a><a href="#rehearsal">Rehearsal</a><a href="#video">Video</a><a href="#themes">Themes</a><a href="#templates">Templates</a><a href="#pricing">Pricing</a></nav>
         <div className={css.right}><SignedOut><Link href="/sign-in" className={css.quiet}>Sign in</Link></SignedOut><Start short className={css.small} /></div>
       </div>
     </header>
@@ -80,6 +81,7 @@ export const Landing: React.FC = () => (
         </div>
       </section>
 
+      <VideoDemo />
       <Themes />
       <Numbers />
 

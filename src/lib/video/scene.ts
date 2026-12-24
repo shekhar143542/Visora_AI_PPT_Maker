@@ -15,13 +15,24 @@ const shared = (a: DeckElement, b: DeckElement) => Math.max(0, Math.min(a.x + a.
 const wordsOf = (e: DeckElement) => (hasText(e) ? plainText(e.paras) : e.type === "table" ? e.cells.flat().join(" ") : e.type === "chart" ? [e.title, ...e.labels, ...e.series.map((s) => s.name)].join(" ") : "");
 const tokens = (s: string) => new Set((s.toLowerCase().match(/[\p{L}\p{M}\p{N}]{3,}/gu) ?? []).map((w) => w.slice(0, 6)));
 
-/** Elements that lie on each other, such as a card and its text, appear together. */
+const itemOf = (e: DeckElement) => e.role?.match(/^item\.\d+/)?.[0];
+const across = (a: DeckElement, b: DeckElement) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+/** Stands in a row with others of its kind, such as one of four steps. */
+const inRow = (e: DeckElement, all: DeckElement[]) => all.some((o) => o !== e && o.type === e.type && Math.abs(o.y - e.y) < 12 && Math.abs(o.w - e.w) < 0.15 * e.w && across(o, e) < 0);
+/** The heading, text and number of one column, read from top to bottom. */
+const sameColumn = (a: DeckElement, b: DeckElement) => {
+  const [up, low] = a.y <= b.y ? [a, b] : [b, a], gap = low.y - (up.y + up.h);
+  return gap < 46 && gap > -Math.min(a.h, b.h) && Math.abs(a.x - b.x) < 24;
+};
+
+/** Elements that belong together appear together: a card and its text, or the number, heading and text of one step. */
 const groupsOf = (all: DeckElement[]): DeckElement[][] => {
   const home = all.map((_, i) => i);
   const top = (i: number): number => (home[i] === i ? i : (home[i] = top(home[i])));
+  const row = all.map((e) => inRow(e, all));
   for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
     const a = all[i], b = all[j];
-    if ((a.group && a.group === b.group) || shared(a, b) > 0.55 * Math.min(area(a), area(b))) home[top(j)] = top(i);
+    if ((itemOf(a) && itemOf(a) === itemOf(b)) || (row[i] && row[j] && sameColumn(a, b)) || (a.group && a.group === b.group) || shared(a, b) > 0.55 * Math.min(area(a), area(b))) home[top(j)] = top(i);
   }
   const m = new Map<number, DeckElement[]>();
   all.forEach((e, i) => m.set(top(i), [...(m.get(top(i)) ?? []), e]));
@@ -33,11 +44,15 @@ const timesFor = (texts: string[], cues: Cue[], lead: number, length: number): n
   const spoken = cues.map((c) => ({ at: c.start + lead, words: tokens(c.text) }));
   const latest = Math.max(0.6, length * 0.7);
   let last = 0;
-  return texts.map((t, i) => {
+  const parts = texts.map(tokens);
+  // A narration in another language shares no words with the slide. Then the pieces follow the sentences in order.
+  const foreign = !parts.slice(1).some((own) => spoken.some((s) => [...own].some((w) => /\p{L}/u.test(w) && s.words.has(w))));
+  return texts.map((_, i) => {
     if (i === 0) return (last = 0.12);
-    const own = tokens(t);
+    const own = parts[i];
     let best = 0, at = -1;
-    if (own.size) for (const s of spoken) {
+    if (foreign && spoken.length > 1) { best = 1; at = spoken[Math.min(spoken.length - 1, Math.floor((i * spoken.length) / texts.length))].at; }
+    else if (own.size) for (const s of spoken) {
       let n = 0;
       own.forEach((w) => { if (s.words.has(w)) n++; });
       const score = n / Math.min(own.size, 6);
@@ -60,7 +75,7 @@ const crop = (from: HTMLCanvasElement, k: number, x: number, y: number, w: numbe
 
 /** Draws a slide once as a whole and once in its pieces. */
 export const drawScene = async (slide: DeckSlide, theme: Theme, k: number, animate: boolean, cues: Cue[], lead: number, length: number): Promise<Scene> => {
-  const still = (el: DeckElement) => el.locked || area(el) > 0.6 * SLIDE_W * SLIDE_H;
+  const still = (el: DeckElement) => el.locked || (el.type === "shape" && Math.min(el.w, el.h) <= 8 && !wordsOf(el).trim()) || area(el) > 0.6 * SLIDE_W * SLIDE_H;
   const moving = animate ? slide.elements.filter((e) => !still(e) && !(hasText(e) && e.type === "text" && !plainText(e.paras).trim())) : [];
   if (!moving.length || length < 1.5) {
     const [full] = await toCanvases([slide], theme, k);

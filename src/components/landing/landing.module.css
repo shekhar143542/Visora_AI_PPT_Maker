@@ -76,7 +76,7 @@
 .card p + p { font-size: 15px; color: var(--soft); }
 
 /* themes: the whole section wears the chosen theme */
-.themes { margin-top: clamp(90px, 11vw, 170px); padding: clamp(80px, 9vw, 140px) 0; transition: background-color .6s, color .6s; overflow: hidden; scroll-margin-top: 40px; }
+.themes { padding: clamp(80px, 9vw, 140px) 0; transition: background-color .6s, color .6s; overflow: hidden; scroll-margin-top: 40px; }
 .themesHead { display: flex; justify-content: space-between; align-items: end; gap: 40px; }
 .themesHead p { max-width: 25em; opacity: .78; }
 .trio { position: relative; display: grid; grid-template-columns: 1fr 1.72fr 1fr; align-items: center; gap: clamp(14px, 2vw, 30px); width: 118vw; margin-left: calc(50% - 59vw); margin-block: clamp(40px, 5vw, 74px); }
@@ -166,6 +166,58 @@
 .page .rehearsalFacts dd { margin-top: 8px; color: var(--soft); }
 .page .rehearsalNote { margin-top: 40px; max-width: 60em; font-size: 15px; color: var(--soft); }
 .rehearsalNote a { text-decoration: underline; text-underline-offset: 3px; }
+
+/* the video maker: a bright stage where the slides speak */
+.spoken { --night: #17100c; margin-top: clamp(90px, 11vw, 170px); padding: clamp(64px, 6vw, 96px) 0 clamp(72px, 8vw, 120px); background: var(--ember); color: var(--night); scroll-margin-top: calc(84px - clamp(64px, 6vw, 96px)); }
+.spoken :focus-visible { outline-color: var(--night); }
+.spokenHead { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 20px clamp(32px, 5vw, 80px); align-items: end; }
+.page .spokenHead h2 { font-size: clamp(36px, min(4.2vw, 7.4svh), 58px); }
+.spokenStage { --film: min(100% * .64, max(420px, (100svh - 372px) * 16 / 9)); display: grid; grid-template-columns: var(--film) minmax(0, 1fr); gap: clamp(20px, 2.6vw, 40px); margin-top: clamp(24px, 2.6vw, 38px); }
+.spokenScreen { position: relative; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; background: #0b0d12; box-shadow: 0 34px 70px -28px rgba(60, 18, 0, .75); }
+.spokenScreen video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.hear { position: absolute; right: 10.5%; bottom: 19%; display: flex; align-items: center; gap: 11px; height: 58px; padding: 0 26px 0 22px; border: 0; border-radius: 99px; background: var(--night); color: #fff; font: 600 17px var(--font-geist-sans), sans-serif; white-space: nowrap; cursor: pointer; box-shadow: 0 14px 40px -8px rgba(0, 0, 0, .55), 0 0 0 5px rgba(255, 255, 255, .28); transition: transform .3s cubic-bezier(.2, .8, .3, 1), box-shadow .3s; }
+.hear:hover { transform: scale(1.05); box-shadow: 0 18px 46px -8px rgba(0, 0, 0, .6), 0 0 0 9px rgba(255, 255, 255, .28); }
+.hear svg { width: 21px; height: 21px; }
+.spokenSide { position: relative; display: flex; flex-direction: column; min-height: 0; }
+.langs { display: flex; flex-wrap: wrap; gap: 4px clamp(14px, 1.5vw, 24px); padding-bottom: 14px; }
+.langs button { position: relative; border: 0; background: none; color: var(--night); padding: 4px 0 7px; font: 600 clamp(18px, 1.5vw, 22px)/1.5 var(--font-geist-sans), "Noto Sans", sans-serif; letter-spacing: -.015em; cursor: pointer; opacity: .74; transition: opacity .2s; }
+.langs button::after { content: ""; position: absolute; inset: auto 0 0; height: 3px; background: var(--night); transform: scaleX(0); transform-origin: 0 0; transition: transform .4s cubic-bezier(.2, .8, .3, 1); }
+.langs button:hover, .langs [aria-pressed=true] { opacity: 1; }
+.langs [aria-pressed=true]::after { transform: none; }
+.lines { position: relative; flex: 1 1 0; min-height: 0; margin: 0; padding: 0; list-style: none; overflow-y: auto; scrollbar-width: none; animation: fade .4s; mask-image: linear-gradient(transparent, #000 12px, #000 calc(100% - 30px), transparent); }
+.lines::before, .lines::after { content: ""; display: block; height: 14px; }
+.lines li { margin: 0 0 3px; }
+.lines button { display: block; width: 100%; border: 0; border-radius: 11px; padding: 8px 14px; background: transparent; color: rgba(23, 16, 12, .78); font: 500 17px/1.42 var(--font-geist-sans), "Noto Sans", sans-serif; text-align: left; cursor: pointer; transition: background .3s, color .3s; }
+.lines button:hover { background: rgba(23, 16, 12, .1); }
+.lines .said { color: var(--night); }
+.lines [aria-current=true] { background: var(--night); color: #fff; }
+.waveRow { display: flex; align-items: center; gap: 16px; margin-top: 18px; }
+.round { flex: none; display: flex; align-items: center; justify-content: center; width: 46px; height: 46px; border: 0; border-radius: 50%; background: var(--night); color: #fff; cursor: pointer; transition: transform .25s; }
+.round:hover { transform: scale(1.07); }
+.round svg { width: 18px; height: 18px; }
+.wave { position: relative; flex: 1; height: 54px; }
+.wave svg { display: block; width: 100%; height: 100%; stroke: var(--night); stroke-width: 3; stroke-linecap: butt; fill: none; }
+.wave input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.wave:focus-within { outline: 2px solid var(--night); outline-offset: 5px; border-radius: 6px; }
+.clock { flex: none; min-width: 5.6em; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.spokenFacts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px clamp(28px, 4vw, 64px); margin-top: clamp(44px, 5vw, 72px) !important; }
+.spokenFacts dt { font-size: 23px; font-weight: 600; letter-spacing: -.025em; line-height: 1.25; }
+.page .spokenFacts dd { margin-top: 7px; }
+.page .spokenNote { margin-top: 36px; max-width: 62em; font-size: 15px; }
+.spokenNote a { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 960px) {
+  .spokenHead, .spokenStage { grid-template-columns: minmax(0, 1fr); }
+  .spokenSide { height: 262px; }
+}
+@media (max-width: 640px) {
+  .spokenFacts { grid-template-columns: 1fr; gap: 24px; }
+  .spokenScreen { width: calc(100% + 20px); margin-left: -10px; border-radius: 12px; }
+  .hear { height: 42px; padding: 0 17px 0 13px; gap: 8px; font-size: 14.5px; }
+  .spokenSide { height: 178px; }
+  .waveRow { flex-wrap: wrap; gap: 12px; }
+  .wave { order: -1; flex: 0 0 100%; height: 46px; }
+  .clock { flex: 1; text-align: left; }
+}
 
 /* template wall */
 .wall { padding: clamp(80px, 9vw, 140px) 0; overflow: hidden; scroll-margin-top: 40px; }
