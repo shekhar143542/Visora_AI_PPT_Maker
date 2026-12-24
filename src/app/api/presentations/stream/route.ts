@@ -97,9 +97,10 @@ export async function POST(request: Request) {
         await save();
         send({ t: "done", slides: deck() });
       } catch (e) {
+        // Nothing was made, so it does not count, also when the connection was lost.
+        if (!specs.length) await giveBack(account, "generations");
         if (!stop.signal.aborted) {
           console.error("🔴 Live generation failed", e);
-          if (!specs.length) await giveBack(account, "generations");
           send({ t: "error", message: aiErrorMessage(e) });
           stop.abort();
         }

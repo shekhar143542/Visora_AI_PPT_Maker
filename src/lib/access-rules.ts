@@ -24,7 +24,7 @@ export type Limit = (typeof LIMITS)[number]["id"];
 /** null: no limit. */
 export type Limits = Record<Limit, number | null>;
 
-export const FREE_LIMITS: Limits = { created: 2, outlines: 10, generations: 6, aiEdits: 10, slides: 10, pictures: 3 };
+export const FREE_LIMITS: Limits = { created: 2, outlines: 3, generations: 1, aiEdits: 3, slides: 10, pictures: 3 };
 export const PREMIUM_LIMITS: Limits = { created: null, outlines: null, generations: null, aiEdits: null, slides: 20, pictures: 6 };
 
 /** For everybody. Missing: as the plan says. */

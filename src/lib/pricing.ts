@@ -13,6 +13,7 @@ export interface Group { title: string; text: string; rows: Row[] }
 export const GROUPS: Group[] = [
   { title: "Create", text: "From an idea to a finished deck", rows: [
     { name: "Presentations", note: "Made with AI, from a template or from your own outline", free: `${FREE.created} in total`, premium: "Unlimited", short: true },
+    { name: "AI presentations", note: "The AI writes and designs every slide", free: `${FREE.generations} in total`, premium: "Unlimited", short: true },
     { name: "AI outlines", free: `${FREE.outlines} in total`, premium: "Unlimited", short: true },
     { name: "Slides in an AI presentation", free: `Up to ${FREE.slides}`, premium: `Up to ${PREMIUM_SLIDES}`, short: true },
     { name: "AI pictures in a presentation", free: `Up to ${FREE.pictures}`, premium: `Up to ${PREMIUM_PICTURES}`, short: true },

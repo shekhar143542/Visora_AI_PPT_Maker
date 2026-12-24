@@ -271,7 +271,7 @@ const CreativeAI = ({onBack}:Props) => {
 
         {(plan.limits.outlines !== null || plan.limits.created !== null) && (
             <p className="text-center text-sm text-muted-foreground">
-                {plan.premium ? "Your plan" : "Free plan"}: {[plan.limits.outlines !== null && `${plan.left("outlines")} of ${plan.limits.outlines} AI outlines`, plan.limits.created !== null && `${plan.left("created")} of ${plan.limits.created} presentations`].filter(Boolean).join(" and ")} left, up to {maxCards} slides each.{" "}
+                {plan.premium ? "Your plan" : "Free plan"}: {[plan.limits.outlines !== null && `${plan.left("outlines")} of ${plan.limits.outlines} AI outlines`, plan.limits.generations !== null && `${plan.left("generations")} of ${plan.limits.generations} AI presentations`, plan.limits.created !== null && `${plan.left("created")} of ${plan.limits.created} presentations`].filter(Boolean).join(", ")} left, up to {maxCards} slides each.{" "}
                 {!plan.premium && <button type="button" className="font-medium text-blue-600 dark:text-blue-400" onClick={() => plan.upgrade()}>See Premium</button>}
             </p>
         )}

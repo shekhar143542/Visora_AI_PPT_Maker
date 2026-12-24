@@ -2,13 +2,15 @@
 
 import React, { useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { AlertCircle, Check, Loader2, PencilLine, Shuffle, Sparkles } from "lucide-react";
+import { AlertCircle, Check, Loader2, Lock, PencilLine, Shuffle, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { classicThemes, featuredThemes, THEME_COLLECTIONS, themesIn } from "@/lib/deck/themes";
 import { getPalette } from "@/lib/deck/palette";
 import { ThemeDecor } from "@/components/deck/ThemeDecor";
 import type { Theme } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { LIMIT_MESSAGE } from "@/lib/plan";
+import { usePlan } from "@/components/plan/PlanProvider";
 
 const FILTERS = ["All", "Light", "Dark", ...THEME_COLLECTIONS] as const;
 type Filter = (typeof FILTERS)[number];
@@ -66,6 +68,7 @@ type Props = {
 };
 
 const ThemePicker = ({ selected, onSelect, busy, error, slideCount, onGenerate, onOutline }: Props) => {
+  const plan = usePlan(), none = plan.left("generations") < 1, most = plan.limits.generations;
   const [filter, setFilter] = useState<Filter>(() => (classicThemes.some((t) => t.name === selected.name) ? "Classic" : "All"));
   const list = useMemo(() => pick(filter), [filter]);
   const grid = useRef<HTMLDivElement>(null);
@@ -115,11 +118,12 @@ const ThemePicker = ({ selected, onSelect, busy, error, slideCount, onGenerate, 
       </div>
       <div className="sticky bottom-0 space-y-2.5 border-t bg-background px-6 py-4">
         {error && <p role="alert" className="flex gap-2 rounded-lg bg-red-500/10 px-3 py-2.5 text-sm text-red-700 dark:text-red-300"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</p>}
-        <Button className="h-11 w-full gap-2 rounded-xl bg-blue-600 text-[15px] font-semibold text-white shadow-lg shadow-blue-600/20 hover:bg-blue-700" disabled={!!busy || !slideCount} onClick={onGenerate}>
-          {busy === "ai" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+        <Button className="h-11 w-full gap-2 rounded-xl bg-blue-600 text-[15px] font-semibold text-white shadow-lg shadow-blue-600/20 hover:bg-blue-700" disabled={!!busy || !slideCount} onClick={() => (none ? plan.upgrade(`${LIMIT_MESSAGE.generations} You can still start from your outline without AI.`) : onGenerate())}>
+          {busy === "ai" ? <Loader2 className="h-4 w-4 animate-spin" /> : none ? <Lock className="h-4 w-4" /> : <Sparkles className="h-4 w-4" />}
           {busy === "ai" ? "Starting…" : `Generate ${slideCount || ""} ${slideCount === 1 ? "slide" : "slides"} with AI`}
         </Button>
-        <Button variant="ghost" className="h-9 w-full gap-2 text-sm text-muted-foreground" disabled={!!busy || !slideCount} onClick={onOutline}>
+        {most !== null && <p className="text-center text-xs text-muted-foreground">{none ? "You have used all your AI presentations." : `${plan.left("generations")} of ${most} AI presentation${most === 1 ? "" : "s"} left.`}</p>}
+        <Button variant={none ? "outline" : "ghost"} className="h-9 w-full gap-2 text-sm text-muted-foreground" disabled={!!busy || !slideCount} onClick={onOutline}>
           {busy === "outline" ? <Loader2 className="h-4 w-4 animate-spin" /> : <PencilLine className="h-4 w-4" />}
           Start from my outline without AI
         </Button>

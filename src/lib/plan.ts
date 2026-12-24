@@ -6,7 +6,7 @@ export const FREE = {
   created: FREE_LIMITS.created!,
   /** Times the AI may draft an outline. */
   outlines: FREE_LIMITS.outlines!,
-  /** Times the AI may write a whole presentation. Leaves room to try again after a failure. */
+  /** Times the AI may write a whole presentation. A try that fails before the first slide does not count. */
   generations: FREE_LIMITS.generations!,
   /** Uses of "Ask AI" in the editor. */
   aiEdits: FREE_LIMITS.aiEdits!,

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { type Counted } from "@/lib/plan";
 import { usePlan } from "./PlanProvider";
 
-const SHOWN: [Counted, string][] = [["created", "Presentations created"], ["outlines", "AI outlines"], ["aiEdits", "AI edits"]];
+const SHOWN: [Counted, string][] = [["created", "Presentations"], ["generations", "AI presentations"], ["outlines", "AI outlines"], ["aiEdits", "AI edits"]];
 
 /** What has been used. People without limits see nothing. */
 export const UsageCard: React.FC = () => {
@@ -16,7 +16,7 @@ export const UsageCard: React.FC = () => {
     <section aria-label="Your plan" className="flex flex-col gap-5 rounded-2xl border bg-card p-5 shadow-sm lg:flex-row lg:items-center lg:gap-8">
       <div className="lg:w-60"><h2 className="text-sm font-semibold">{plan.premium ? "Your plan" : "Free plan"}</h2>
         <p className="mt-0.5 text-sm text-muted-foreground">{plan.canCreate ? "Deleted presentations still count." : "You can still open, edit and download what you made."}</p></div>
-      <div className="grid flex-1 gap-4 sm:grid-cols-3">
+      <div className="grid flex-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {shown.map(([what, label]) => {
           const most = plan.limits[what]!, used = Math.min(plan.used[what], most);
           return (
