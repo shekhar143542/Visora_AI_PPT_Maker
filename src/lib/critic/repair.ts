@@ -36,7 +36,7 @@ export const dataOf = (slide: DeckSlide): string => slide.elements.flatMap((e) =
   e.type === "table" ? [`Table:\n${e.cells.map((r) => r.join(" | ")).join("\n")}`]
     : e.type === "chart" ? [`Chart (${e.chart}${e.title ? `, ${e.title}` : ""}): ${e.series.map((s) => `${s.name}: ${e.labels.map((l, i) => `${l} ${e.prefix ?? ""}${s.values[i]}${e.suffix ?? ""}`).join(", ")}`).join("; ")}`] : []).join("\n");
 
-const lookTheme = (look: Look): Theme => ({
+export const lookTheme = (look: Look): Theme => ({
   name: `file ${look.bg} ${look.text} ${look.accent}`, type: contrast("#ffffff", look.bg) > contrast("#000000", look.bg) ? "dark" : "light",
   fontFamily: look.body, headingFont: look.heading, fontColor: look.text, backgroundColor: look.bg, slideBackgroundColor: look.bg, accentColor: look.accent,
 });

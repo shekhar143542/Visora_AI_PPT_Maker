@@ -10,20 +10,25 @@ const JUDGE = ["gemini-3-flash-preview", "gemini-3.5-flash-lite", "gemini-2.5-fl
 export class GeminiError extends Error {
   constructor(message: string, readonly status: number) { super(message); }
 }
-type Part = { text: string } | { inlineData: { mimeType: string; data: string } };
+export type Part = { text: string } | { inlineData: { mimeType: string; data: string } };
 
-const ask = async <T>(models: string[], system: string, parts: Part[], schema: unknown, wait: number, check: (v: Record<string, unknown>) => T | null): Promise<T> => {
+const COACH_SAYS = {
+  off: "The Rehearsal Coach is not available right now. Please try again later.",
+  limited: "The coach has reached its limit for the moment. Your recording is still here: wait a minute, then try again.",
+  busy: "The coach is busy right now. Your recording is still here: please try again in a moment.",
+};
+export const ask = async <T>(models: string[], system: string, parts: Part[], schema: unknown, wait: number | [first: number, others: number], check: (v: Record<string, unknown>) => T | null, says = COACH_SAYS): Promise<T> => {
   const key = process.env.GEMINI_API_KEY;
   // People only read that it is unavailable. What to repair is for the server log.
   if (!key) {
     console.error("Rehearsal: GEMINI_API_KEY is missing on the server.");
-    throw new GeminiError("The Rehearsal Coach is not available right now. Please try again later.", 500);
+    throw new GeminiError(says.off, 500);
   }
   let limited = 0, refused = false;
   for (const model of models) {
     try {
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-        method: "POST", headers: { "x-goog-api-key": key, "Content-Type": "application/json" }, signal: AbortSignal.timeout(wait),
+        method: "POST", headers: { "x-goog-api-key": key, "Content-Type": "application/json" }, signal: AbortSignal.timeout(typeof wait === "number" ? wait : wait[model === models[0] ? 0 : 1]),
         body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts }], generationConfig: { temperature: 0, responseMimeType: "application/json", responseSchema: schema } }),
       });
       const data = await res.json().catch(() => null);
@@ -42,10 +47,10 @@ const ask = async <T>(models: string[], system: string, parts: Part[], schema: u
   }
   if (refused) {
     console.error("Rehearsal: the key was not accepted. Check GEMINI_API_KEY on the server.");
-    throw new GeminiError("The Rehearsal Coach is not available right now. Please try again later.", 502);
+    throw new GeminiError(says.off, 502);
   }
-  if (limited === models.length) throw new GeminiError("The coach has reached its limit for the moment. Your recording is still here: wait a minute, then try again.", 429);
-  throw new GeminiError("The coach is busy right now. Your recording is still here: please try again in a moment.", 503);
+  if (limited === models.length) throw new GeminiError(says.limited, 429);
+  throw new GeminiError(says.busy, 503);
 };
 
 /* ------------------------------------------------------------------ listening */
@@ -97,7 +102,7 @@ export interface CoachInput { title: string; total: number; slides: { n: number;
 const line = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\[\[|\]\]/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "");
 const rows = (v: unknown) => (Array.isArray(v) ? (v as Record<string, unknown>[]) : []);
 
-export const coach = (r: CoachInput) => ask(JUDGE, COACH, [{ text: `Presentation: ${r.title}\nRehearsed: ${r.slides.length} of ${r.total} slides.\n\n${r.slides.map((s) => `=== SLIDE ${s.n}: ${s.title}\nON THE SLIDE:\n${s.text || "(no words that can be read)"}\nWHAT THE SPEAKER SAID:\n${s.said || "(nothing)"}`).join("\n\n")}` }], COACH_SCHEMA, 55_000, (v): Coach | null => {
+export const coach = (r: CoachInput) => ask(JUDGE, COACH, [{ text: `Presentation: ${r.title}\nRehearsed: ${r.slides.length} of ${r.total} slides.\n\n${r.slides.map((s) => `=== SLIDE ${s.n}: ${s.title}\nON THE SLIDE:\n${s.text || "(no words that can be read)"}\nWHAT THE SPEAKER SAID:\n${s.said || "(nothing)"}`).join("\n\n")}` }], COACH_SCHEMA, [20_000, 55_000], (v): Coach | null => {
   const slides = r.slides.map((s): SlideCoach | null => {
     const c = rows(v.slides).find((x) => Number(x?.n) === s.n);
     if (!s.said) return { n: s.n, explained: "skipped", clarity: 1, note: "You showed this slide without saying anything.", missed: "" };

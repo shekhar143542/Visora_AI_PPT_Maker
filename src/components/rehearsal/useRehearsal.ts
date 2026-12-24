@@ -1,12 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { deckForCritic } from "@/actions/critic";
-import { readDeckFile } from "@/lib/critic/open";
-import { closestThemes, dataOf, ownNotes, sourceOf, type Subject } from "@/lib/critic/repair";
-import { MAX_SLIDES } from "@/lib/critic/types";
-import { toDeck } from "@/lib/deck/legacy";
-import { featuredThemes, themeByName } from "@/lib/deck/themes";
+import { fileSubject, ownSubject, slideInfo } from "@/lib/critic/subject";
+import type { Subject } from "@/lib/critic/repair";
 import { buildReport, buildSlides, measure, piecesOf, toWav, voicedFrames } from "@/lib/rehearsal/measure";
 import { Recorder } from "@/lib/rehearsal/recorder";
 import { RATE, type Coach, type Recording, type Report, type SlideInfo, type Sound } from "@/lib/rehearsal/types";
@@ -58,25 +54,13 @@ export const useRehearsal = () => {
       const slides = subject.slides.filter((s) => !s.hidden);
       if (!slides.length) throw new Error("This presentation has no slides yet.");
       const shown = { ...subject, slides };
-      setTake({ subject: shown, info: slides.map((s, i) => {
-        const texts = sourceOf(s, shown).texts.map((t) => t.text);
-        return { n: i + 1, title: s.slideName || `Slide ${i + 1}`, text: [...texts, dataOf(s)].filter(Boolean).join("\n").slice(0, 2500), notes: ownNotes(s.notes) };
-      }) });
+      setTake({ subject: shown, info: slideInfo(shown) });
       setPast(readPast(subject.title));
       setStage("ready");
     } catch (e) { setError(e instanceof Error ? e.message : "This presentation could not be opened."); setStage("start"); } finally { setProgress(null); }
   };
-  const openFile = (file: File) => open(async () => {
-    const { deck, ext } = await readDeckFile(file, (done, total) => setProgress({ label: "Reading your file", done, total }));
-    return { title: deck.title, slides: deck.slides, sources: deck.sources, look: deck.look, kind: ext, theme: closestThemes(deck.look, featuredThemes)[0] };
-  });
-  const openOwn = (id: string) => open(async () => {
-    const p = await deckForCritic(id);
-    if (p.error) throw new Error(p.error);
-    const slides = toDeck(p.slides);
-    if (slides.length > MAX_SLIDES) throw new Error(`This presentation has ${slides.length} slides. You can rehearse up to ${MAX_SLIDES}.`);
-    return { title: p.title!, slides, kind: "own", theme: themeByName(p.themeName) };
-  });
+  const openFile = (file: File) => open(() => fileSubject(file, (done, total) => setProgress({ label: "Reading your file", done, total })));
+  const openOwn = (id: string) => open(() => ownSubject(id, "rehearse"));
 
   const openMic = useCallback(async () => {
     setError("");

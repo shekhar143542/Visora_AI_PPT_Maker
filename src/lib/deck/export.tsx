@@ -57,7 +57,8 @@ const withRendered = async <T,>(slides: DeckSlide[], theme: Theme, fn: (node: HT
   }
 };
 
-const toCanvases = async (slides: DeckSlide[], theme: Theme, scale: number, progress?: Progress) => {
+/** `look` sees every slide in the page just before it is drawn. */
+export const toCanvases = async (slides: DeckSlide[], theme: Theme, scale: number, progress?: Progress, look?: (node: HTMLElement, i: number) => void) => {
   const html2canvas = (await import("html2canvas")).default;
   // html2canvas finds the text baseline with a hidden inline picture. Tailwind makes every picture
   // a block, which would push all text down a few pixels.
@@ -65,6 +66,7 @@ const toCanvases = async (slides: DeckSlide[], theme: Theme, scale: number, prog
   fix.textContent = 'body > div[style*="visibility: hidden"] > span + img { display: inline-block !important }';
   document.head.appendChild(fix);
   return withRendered(slides, theme, async (node, i) => {
+    look?.(node, i);
     const canvas = await html2canvas(node, {
       scale, useCORS: true, logging: false, width: SLIDE_W, height: SLIDE_H, backgroundColor: null,
       windowWidth: SLIDE_W, windowHeight: SLIDE_H,
