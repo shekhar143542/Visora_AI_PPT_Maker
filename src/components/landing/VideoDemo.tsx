@@ -100,7 +100,7 @@ export const VideoDemo: React.FC = () => {
           <div><dt>Nothing to record</dt><dd>Choose from four voices and 15 languages. The subtitles match the voice, sentence by sentence.</dd></div>
           <div><dt>Nothing to edit</dt><dd>Points appear as they are spoken, and the music steps back for the voice. You download a Full HD video.</dd></div>
         </dl>
-        <p className={css.spokenNote}>These are real videos made by the Video Maker, for an invented coffee brand. It works with Visora presentations, PowerPoint and PDF. An outside AI service writes and speaks the text, and Visora does not store your video. Part of <a href="#pricing">Premium</a>.</p>
+        <p className={css.spokenNote}>These are real videos made by the Video Maker, for an invented coffee brand. It works with Visora presentations, PowerPoint and PDF. An outside AI service writes and speaks the text, and Visora does not store your video. Part of <a href="#pricing">Premium</a>, and your first video is free.</p>
       </div>
     </section>
   );

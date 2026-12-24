@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Captions, ChevronDown, CircleAlert, Clapperboard, Download, Loader2, Mic, Music as MusicIcon, PenLine, Play, Sparkles, Square, Wand2 } from "lucide-react";
 import { SlideView } from "@/components/deck/SlideView";
-import { DropWords, FeatureBadge, RowAction } from "@/components/plan/Locked";
+import { DropWords, FeatureBadge, RowAction, TryNote } from "@/components/plan/Locked";
 import { usePlan } from "@/components/plan/PlanProvider";
 import { Button } from "@/components/ui/button";
 import { plan as timing } from "@/lib/video/render";
@@ -40,7 +40,9 @@ export const VideoMaker: React.FC<{ mine: Mine[] }> = ({ mine }) => {
   const [again, setAgain] = useState(false);
   const [playing, setPlaying] = useState("");
   const guard = (go: () => void) => plan.use("video", go, VIDEO_LOCKED);
-  const { stage, deck, script, options, setOptions } = c;
+  const { stage, deck, script, options, setOptions } = c, { reload } = plan;
+  // Making a video may have used the free try, and a failed one may have given it back.
+  useEffect(() => { if (stage === "done" || stage === "start") reload(); }, [stage, reload]);
   const seconds = useMemo(() => { if (!deck || stage !== "edit") return 0; const shots = timing({ say: script, read: deck.info.map((s) => s.text), clips: script.map(() => null) }); const l = shots[shots.length - 1]; return l.at + l.length; }, [deck, script, stage]);
 
   useEffect(() => { window.scrollTo(0, 0); sample.current?.pause(); setPlaying(""); }, [stage]);
@@ -75,7 +77,7 @@ export const VideoMaker: React.FC<{ mine: Mine[] }> = ({ mine }) => {
   if (stage === "setup" && deck) return (
     <div className="mx-auto max-w-5xl space-y-6">
       <Button variant="ghost" className="-ml-3 gap-2" onClick={c.leave}><ArrowLeft className="h-4 w-4" />Other presentation</Button>
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start">
         <div><div className="overflow-hidden rounded-2xl border shadow-lg"><SlideView slide={deck.subject.slides[0]} theme={deck.subject.theme} /></div><h1 className="mt-5 text-2xl font-semibold tracking-tight">{deck.subject.title}</h1><p className="mt-1 text-sm text-muted-foreground">{deck.info.length} {deck.info.length === 1 ? "slide" : "slides"}</p></div>
         <div className="space-y-6 rounded-2xl border bg-card p-5 sm:p-6">
           <h2 className="text-lg font-semibold tracking-tight">First, the script</h2>
@@ -99,9 +101,9 @@ export const VideoMaker: React.FC<{ mine: Mine[] }> = ({ mine }) => {
         </div>
         {again && <div className="grid items-end gap-5 rounded-2xl border bg-card p-5 sm:grid-cols-[minmax(0,1fr)_auto_auto]"><ScriptSettings {...{ language, setLanguage, length, setLength }} /><Button className="h-10 rounded-xl bg-blue-600 text-white hover:bg-blue-700" onClick={() => { if (!words || window.confirm("Replace the script with a new one?")) { setAgain(false); c.write(language, length); } }}>Write script</Button></div>}
         {c.error && <Problem><p>{c.error}</p>{c.limited && <><p className="mt-1">You can wait for the voices to come back tomorrow, or make the video now:</p><div className="mt-3 flex flex-wrap gap-2">{english && <Button size="sm" className="rounded-lg bg-blue-600 text-white hover:bg-blue-700" onClick={() => c.make("here")}>Use the backup voice</Button>}<Button size="sm" variant="outline" className="rounded-lg text-foreground" onClick={() => c.make("silent")}>Subtitles and music only</Button></div>{english && <p className="mt-2 text-xs opacity-80">The backup voice runs on your computer. It needs a minute or two for each minute of video, and downloads about 90 MB the first time.</p>}</>}</Problem>}
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
           <ol className="space-y-4">{deck.subject.slides.map((s, i) => (
-            <li key={s.id} className="grid gap-4 rounded-2xl border bg-card p-4 sm:grid-cols-[220px_minmax(0,1fr)]">
+            <li key={s.id} className="grid grid-cols-1 gap-4 rounded-2xl border bg-card p-4 sm:grid-cols-[220px_minmax(0,1fr)]">
               <div><div className="overflow-hidden rounded-lg border"><SlideView slide={s} theme={deck.subject.theme} /></div><p className="mt-2 truncate text-xs text-muted-foreground">Slide {i + 1}</p></div>
               <div className="flex flex-col"><textarea aria-label={`What the voice says on slide ${i + 1}`} dir="auto" value={script[i]} maxLength={MAX_SAY} placeholder="What should the voice say here? Leave it empty to show the slide in silence." onChange={(e) => c.setScript(script.map((t, j) => (j === i ? e.target.value : t)))} className="min-h-32 w-full flex-1 resize-y rounded-xl border bg-background px-3.5 py-3 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-blue-500 leading-relaxed [field-sizing:content]" /></div>
             </li>))}</ol>
@@ -115,6 +117,7 @@ export const VideoMaker: React.FC<{ mine: Mine[] }> = ({ mine }) => {
             <Toggle id="video-subtitles" title="Subtitles" text="Below the slide, so nothing is covered" on={options.subtitles} set={(subtitles) => setOptions({ ...options, subtitles })} />
             {deck.subject.kind === "pdf" ? <p className="text-xs text-muted-foreground">PDF pages are pictures, so each one appears as a whole. Use the PowerPoint file to have words appear as they are spoken.</p> : <Toggle id="video-animate" title="Animated text" text="Words appear as they are spoken" on={options.animate} set={(animate) => setOptions({ ...options, animate })} />}
             {c.tooLong && <Problem>The script has {c.letters.toLocaleString("en")} characters. Please shorten it to {MAX_SCRIPT.toLocaleString("en")}, about ten minutes.</Problem>}
+            <TryNote feature="video">This is your free video. You can still change it and make it again until you leave this page.</TryNote>
             <Button disabled={c.tooLong} onClick={() => c.make()} className="h-12 w-full gap-2 rounded-xl bg-blue-600 text-[15px] text-white hover:bg-blue-700"><Clapperboard className="h-4 w-4" />Make my video</Button>
           </aside>
         </div>
@@ -139,7 +142,7 @@ export const VideoMaker: React.FC<{ mine: Mine[] }> = ({ mine }) => {
 
   return (
     <div className="space-y-8">
-      <section className="grid overflow-hidden rounded-3xl bg-[#0b1024] text-white shadow-xl shadow-blue-950/20 ring-1 ring-white/10 lg:grid-cols-[1.05fr_1fr]">
+      <section className="grid grid-cols-1 overflow-hidden rounded-3xl bg-[#0b1024] text-white shadow-xl shadow-blue-950/20 ring-1 ring-white/10 lg:grid-cols-[1.05fr_1fr]">
         <div className="px-6 py-9 sm:px-10 sm:py-12">
           <FeatureBadge feature="video" />
           <h1 className="mt-4 text-balance text-3xl font-semibold tracking-tight sm:text-4xl">AI Video Maker</h1>

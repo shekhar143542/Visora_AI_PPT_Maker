@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ChevronDown, CircleAlert, Clock, Gauge, Loader2, MessagesSquare, Mic, Pause, Play, Presentation, Sparkles } from "lucide-react";
 import { SlideView } from "@/components/deck/SlideView";
-import { DropWords, FeatureBadge, RowAction } from "@/components/plan/Locked";
+import { DropWords, FeatureBadge, RowAction, TryNote } from "@/components/plan/Locked";
 import { usePlan } from "@/components/plan/PlanProvider";
 import { Button } from "@/components/ui/button";
 import { REHEARSAL_LOCKED } from "@/lib/rehearsal/locked";
@@ -28,7 +28,9 @@ export const Rehearsal: React.FC<{ mine: Mine[] }> = ({ mine }) => {
   const [level, setLevel] = useState(0);
   const [heard, setHeard] = useState(false);
   const guard = (go: () => void) => plan.use("rehearsal", go, REHEARSAL_LOCKED);
-  const { recorder, stage, take } = c;
+  const { recorder, stage, take } = c, { reload } = plan;
+  // The report may have used the free try.
+  useEffect(() => { if (stage === "report") reload(); }, [stage, reload]);
 
   useEffect(() => { if (stage !== "ready" && stage !== "live") { setMic("off"); setHeard(false); } if (stage === "ready" && !recorder.current) { setMic("off"); setHeard(false); } }, [stage, recorder]);
   useEffect(() => {
@@ -47,7 +49,7 @@ export const Rehearsal: React.FC<{ mine: Mine[] }> = ({ mine }) => {
   const start = async () => { if (mic === "on" || (await turnOn())) c.setStage("live"); };
 
   if (stage === "live" && take && recorder.current) return <LiveStage take={take} recorder={recorder.current} target={c.target * 60} onFinish={c.finish} onCancel={c.cancel} />;
-  if (stage === "report" && take && c.report) return <ReportView report={c.report} take={take} past={c.past} soundOf={c.soundOf} onAgain={c.again} onLeave={c.leave} />;
+  if (stage === "report" && take && c.report) return <ReportView report={c.report} take={take} past={c.past} soundOf={c.soundOf} onAgain={() => guard(c.again)} onLeave={c.leave} />;
 
   if (stage === "working" || stage === "opening") return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center gap-6 text-center">
@@ -63,7 +65,7 @@ export const Rehearsal: React.FC<{ mine: Mine[] }> = ({ mine }) => {
     return (
       <div className="mx-auto max-w-5xl space-y-6">
         <Button variant="ghost" className="-ml-3 gap-2" onClick={c.leave}><ArrowLeft className="h-4 w-4" />Other presentation</Button>
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start">
           <div><div className="overflow-hidden rounded-2xl border shadow-lg"><SlideView slide={take.subject.slides[0]} theme={take.subject.theme} /></div>
             <h1 className="mt-5 text-2xl font-semibold tracking-tight">{take.subject.title}</h1><p className="mt-1 text-sm text-muted-foreground">{take.info.length} {take.info.length === 1 ? "slide" : "slides"}{last ? `. Last rehearsal ${last.score} of 100, ${timeAgo(last.at)}` : ""}</p></div>
           <div className="space-y-6 rounded-2xl border bg-card p-5 sm:p-6">
@@ -72,6 +74,7 @@ export const Rehearsal: React.FC<{ mine: Mine[] }> = ({ mine }) => {
               {mic === "on" ? <div className="mt-2.5"><div className="h-2.5 overflow-hidden rounded-full bg-muted" role="meter" aria-label="Microphone level" aria-valuenow={Math.round(level * 100)}><div className="h-full rounded-full bg-emerald-500 transition-[width] duration-75" style={{ width: `${Math.min(100, Math.sqrt(level) * 115)}%` }} /></div><p className="mt-2 text-sm text-muted-foreground">{heard ? "We can hear you." : "Say a few words. The bar should move."}</p></div>
                 : <Button variant="outline" className="mt-2.5 gap-2 rounded-xl" disabled={mic === "asking"} onClick={turnOn}>{mic === "asking" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mic className="h-4 w-4" />}Test microphone</Button>}</div>
             {c.error && <Problem>{c.error}</Problem>}
+            <TryNote feature="rehearsal">This is your free rehearsal. You get one full report, so practise the talk that matters to you.</TryNote>
             <Button disabled={mic === "asking"} onClick={start} className="h-12 w-full gap-2 rounded-xl bg-blue-600 text-[15px] text-white hover:bg-blue-700"><Play className="h-4 w-4" />Start rehearsal</Button>
             <p className="text-xs leading-relaxed text-muted-foreground">Speak as you would to your audience, and move on with the arrow keys. Your voice is sent to an outside AI service to be written down, and that service may use it to improve its products. Visora does not store it.</p>
           </div>
@@ -82,7 +85,7 @@ export const Rehearsal: React.FC<{ mine: Mine[] }> = ({ mine }) => {
 
   return (
     <div className="space-y-8">
-      <section className="grid overflow-hidden rounded-3xl bg-[#0b1024] text-white shadow-xl shadow-blue-950/20 ring-1 ring-white/10 lg:grid-cols-[1.05fr_1fr]">
+      <section className="grid grid-cols-1 overflow-hidden rounded-3xl bg-[#0b1024] text-white shadow-xl shadow-blue-950/20 ring-1 ring-white/10 lg:grid-cols-[1.05fr_1fr]">
         <div className="px-6 py-9 sm:px-10 sm:py-12">
           <FeatureBadge feature="rehearsal" />
           <h1 className="mt-4 text-balance text-3xl font-semibold tracking-tight sm:text-4xl">AI Rehearsal Coach</h1>

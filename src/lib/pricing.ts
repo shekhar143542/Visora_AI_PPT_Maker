@@ -34,15 +34,15 @@ export const GROUPS: Group[] = [
     { name: "Share the review with a link", note: "Readers need no Visora account", free: false, premium: true },
   ] },
   { title: "AI Rehearsal Coach", text: "Listens while you practise", rows: [
-    { name: "Rehearse out loud", free: false, premium: `Up to ${MAX_MINUTES} minutes each time`, short: true },
-    { name: "Speed, pauses, filler words and time on each slide", free: false, premium: true },
-    { name: "Advice for each slide and likely questions", free: false, premium: true },
-    { name: "Save the report as PDF", free: false, premium: true },
+    { name: "Rehearse out loud", free: "1 free try", premium: `Up to ${MAX_MINUTES} minutes each time`, short: true },
+    { name: "Speed, pauses, filler words and time on each slide", free: "In your free try", premium: true },
+    { name: "Advice for each slide and likely questions", free: "In your free try", premium: true },
+    { name: "Save the report as PDF", free: "In your free try", premium: true },
   ] },
   { title: "AI Video Maker", text: "Your slides, narrated", rows: [
-    { name: "Turn a presentation into a video", note: "About ten minutes of speech at most", free: false, premium: `Up to ${VIDEO_SLIDES} slides`, short: true },
-    { name: "Voices", free: false, premium: `${VOICES.length} voices, ${LANGUAGES.length - 1} languages` },
-    { name: "Subtitles, music and animated text", free: false, premium: true },
-    { name: "Full HD video and subtitle file", free: false, premium: true },
+    { name: "Turn a presentation into a video", note: "About ten minutes of speech at most", free: "1 free try", premium: `Up to ${VIDEO_SLIDES} slides`, short: true },
+    { name: "Voices", free: "In your free try", premium: `${VOICES.length} voices, ${LANGUAGES.length - 1} languages` },
+    { name: "Subtitles, music and animated text", free: "In your free try", premium: true },
+    { name: "Full HD video and subtitle file", free: "In your free try", premium: true },
   ] },
 ];

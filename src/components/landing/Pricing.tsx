@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import css from "./landing.module.css";
 
 const HAS = {
-  free: [`${FREE.created} presentations, ${FREE.generations} of them written by AI`, `${FREE.outlines} AI outlines and ${FREE.aiEdits} AI edits`, `${FREE.templates.length} templates and every theme`, "Download as PowerPoint, PDF, images or web page"],
+  free: [`${FREE.created} presentations, ${FREE.generations} of them written by AI`, `${FREE.outlines} AI outlines and ${FREE.aiEdits} AI edits`, `${FREE.templates.length} templates and every theme`, "1 rehearsal and 1 video to try", "Download as PowerPoint, PDF, images or web page"],
   premium: [`Unlimited presentations, with up to ${PREMIUM_SLIDES} AI slides each`, `All ${TEMPLATES.length} templates, personalised with AI`, "AI Critic: find and repair weak slides", "Rehearsal Coach: practise and get a score", "Video Maker: narrated videos of your slides"],
 };
 const ASKED: [string, string][] = [

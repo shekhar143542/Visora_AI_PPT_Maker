@@ -7,7 +7,7 @@ export const PAUSED = "Your account is paused. Please contact Visora.";
 export const SWITCHED_OFF = "This feature is not available for your account right now.";
 
 /** P2021, P2022: the admin tables are not in this database. Then everybody has what the plan says. */
-const missing = (e: unknown) => ["P2021", "P2022"].includes((e as { code?: string })?.code ?? "");
+export const missing = (e: unknown) => ["P2021", "P2022"].includes((e as { code?: string })?.code ?? "");
 
 /** What this user may do at this moment. Read from the database every time, so a change by the admin works at once. */
 export const rightsFor = async (user: Account): Promise<Rights> => {

@@ -8,11 +8,11 @@ const kept = new Map<string, Clip>();
 const keyOf = (voice: string, text: string) => `${voice}|${text}`;
 const tidy = (t: string) => t.replace(/[[\]]/g, "").replace(/\s+/g, " ").trim();
 
-const fetchVoice = async (voice: string, texts: string[], signal: AbortSignal): Promise<Int16Array> => {
+const fetchVoice = async (voice: string, texts: string[], signal: AbortSignal, run: string): Promise<Int16Array> => {
   for (let attempt = 0; ; attempt++) {
     let message = "The connection was lost. Your script is safe: please try again.";
     try {
-      const res = await fetch("/api/video/voice", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ voice, texts }), signal });
+      const res = await fetch("/api/video/voice", { method: "POST", headers: { "Content-Type": "application/json", "x-run": run }, body: JSON.stringify({ voice, texts }), signal });
       if (res.ok) {
         const b = await res.arrayBuffer();
         if (b.byteLength > 4000) return new Int16Array(b, 0, b.byteLength >> 1);
@@ -29,7 +29,7 @@ const fetchVoice = async (voice: string, texts: string[], signal: AbortSignal): 
 };
 
 /** Speech for every slide. What was spoken before is used again, so changing the music costs no new voice. */
-export const narrate = async (say: string[], voice: VoiceId, progress: (done: number, total: number) => void, signal: AbortSignal): Promise<(Clip | null)[]> => {
+export const narrate = async (say: string[], voice: VoiceId, progress: (done: number, total: number) => void, signal: AbortSignal, run = ""): Promise<(Clip | null)[]> => {
   const texts = say.map(tidy), missing = [...new Set(texts.filter((t) => t && !kept.has(keyOf(voice, t))))];
   const jobs: string[][] = [];
   for (const t of missing) {
@@ -38,7 +38,7 @@ export const narrate = async (say: string[], voice: VoiceId, progress: (done: nu
   }
   progress(0, jobs.length);
   for (const [i, job] of jobs.entries()) {
-    const clips = cutSpeech(await fetchVoice(voice, job, signal), job);
+    const clips = cutSpeech(await fetchVoice(voice, job, signal, run), job);
     job.forEach((t, j) => kept.set(keyOf(voice, t), clips[j]));
     progress(i + 1, jobs.length);
   }

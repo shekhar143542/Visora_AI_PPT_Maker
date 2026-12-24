@@ -7,7 +7,7 @@ import { getMyPlan } from "@/actions/user";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { isFreeTemplate, left, money, PRICE, type Counted, type Plan } from "@/lib/plan";
-import type { Feature } from "@/lib/access-rules";
+import type { Feature, TryFeature } from "@/lib/access-rules";
 import { GROUPS } from "@/lib/pricing";
 
 type PlanContext = Plan & {
@@ -16,6 +16,8 @@ type PlanContext = Plan & {
   left: (what: Counted) => number;
   canUseTemplate: (id: string) => boolean;
   can: (feature: Feature) => boolean;
+  /** Open only because the one free try is still left. */
+  trying: (feature: Feature) => boolean;
   /** Does it when the feature is open. Otherwise it asks once more, because it may just have been opened, and then explains. */
   use: (feature: Feature, go: () => void, why?: string) => void;
   /** Explain what Premium adds. `why` says what the user just tried to do. */
@@ -34,6 +36,9 @@ export const usePlan = () => {
 /** The three AI tools are listed by their own names here. */
 const TOOL: Record<string, string> = { "Review a PowerPoint, PDF or Visora deck": "AI Presentation Critic", "Rehearse out loud": "AI Rehearsal Coach", "Turn a presentation into a video": "AI Video Maker" };
 const ROWS = GROUPS.flatMap((g) => g.rows).filter((r) => r.short).map((r) => [TOOL[r.name] ?? r.name, r.free, r.premium === true ? "Included" : r.premium] as const);
+
+const hasTry = (p: Plan, f: Feature) => !p.features[f] && !!p.tries[f as TryFeature];
+const isOpen = (p: Plan, f: Feature) => p.features[f] || hasTry(p, f);
 
 export const PlanProvider: React.FC<{ plan: Plan; children: React.ReactNode }> = ({ plan: initial, children }) => {
   const [plan, setPlan] = useState(initial);
@@ -61,14 +66,15 @@ export const PlanProvider: React.FC<{ plan: Plan; children: React.ReactNode }> =
     ...plan,
     canCreate: left(plan, "created") > 0,
     left: (what) => left(plan, what),
-    can: (feature) => plan.features[feature],
+    can: (feature) => isOpen(plan, feature),
+    trying: (feature) => hasTry(plan, feature),
     canUseTemplate: (id) => plan.features.templates || isFreeTemplate(id),
     upgrade: (reason = "") => { setWhy(reason); setOpen(true); },
     use: async (feature, go, reason = "") => {
-      if (plan.features[feature]) { go(); return; }
+      if (isOpen(plan, feature)) { go(); return; }
       const now = await getMyPlan().catch(() => null);
       if (now) setPlan(now);
-      if (now?.features[feature]) go(); else { setWhy(reason); setOpen(true); }
+      if (now && isOpen(now, feature)) go(); else { setWhy(reason); setOpen(true); }
     },
     reload,
   }), [plan, reload]);

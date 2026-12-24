@@ -77,7 +77,7 @@ export const Landing: React.FC = () => (
             <div><dt>It knows your slides</dt><dd>You see which points you explained, which you left out, and where you only read aloud.</dd></div>
             <div><dt>It prepares you for questions</dt><dd>Three questions your audience may ask after exactly this talk, with a hint for each answer.</dd></div>
           </dl>
-          <p className={css.rehearsalNote}>Works with Visora presentations, PowerPoint and PDF. An outside AI service writes down what you say, and Visora does not keep the recording. Part of <a href="#pricing">Premium</a>.</p>
+          <p className={css.rehearsalNote}>Works with Visora presentations, PowerPoint and PDF. An outside AI service writes down what you say, and Visora does not keep the recording. Part of <a href="#pricing">Premium</a>, and your first rehearsal is free.</p>
         </div>
       </section>
 

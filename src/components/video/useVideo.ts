@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { beginVideo } from "@/actions/tries";
 import type { Subject } from "@/lib/critic/repair";
 import { fileSubject, ownSubject, slideInfo } from "@/lib/critic/subject";
 import type { SlideInfo } from "@/lib/rehearsal/types";
@@ -33,6 +34,8 @@ export const useVideo = () => {
   const show = useRef<HTMLCanvasElement>(null);
   const stop = useRef(new AbortController());
   const made = useRef<Film | null>(null);
+  /** The same while somebody works on one presentation, so changes do not use up a second free try. */
+  const run = useRef("");
   const forget = () => { if (made.current) URL.revokeObjectURL(made.current.url); made.current = null; setFilm(null); };
   const fresh = () => { stop.current.abort(); stop.current = new AbortController(); return stop.current.signal; };
   useEffect(() => () => { stop.current.abort(); if (made.current) URL.revokeObjectURL(made.current.url); }, []);
@@ -48,6 +51,7 @@ export const useVideo = () => {
       if (!slides.length) throw new Error("This presentation has no slides yet.");
       if (slides.length > MAX_SLIDES) throw new Error(`This presentation has ${slides.length} slides. A video can have up to ${MAX_SLIDES}. Hide or remove some slides first.`);
       const shown = { ...subject, slides }, d = { subject: shown, info: slideInfo(shown) }, draft = readDraft(d);
+      run.current = crypto.randomUUID();
       setDeck(d);
       if (draft) { setScript(draft.script); setLanguage(draft.language); setStage("edit"); } else { setScript(d.info.map(() => "")); setStage("setup"); }
     } catch (e) { setError(say(e, "This presentation could not be opened.")); setStage("start"); } finally { setProgress(null); }
@@ -65,7 +69,7 @@ export const useVideo = () => {
       const shots = (await toCanvases(deck.subject.slides, deck.subject.theme, 0.5, (d, n) => setProgress({ label: "Looking at your slides", part: (d / n) * 0.4 }))).map((c) => { const s = c.toDataURL("image/jpeg", 0.68).split(",")[1]; room -= s.length; return room > 0 && s.length < 400_000 ? s : undefined; });
       signal.throwIfAborted();
       setProgress({ label: "Writing what the voice will say", part: 0.55 });
-      const res = await fetch("/api/video/script", { method: "POST", headers: { "Content-Type": "application/json" }, signal, body: JSON.stringify({ title: deck.subject.title, language: wanted, length, slides: deck.info.map((s, i) => ({ title: s.title, text: s.text, notes: s.notes, shot: shots[i] })) }) });
+      const res = await fetch("/api/video/script", { method: "POST", headers: { "Content-Type": "application/json", "x-run": run.current }, signal, body: JSON.stringify({ title: deck.subject.title, language: wanted, length, slides: deck.info.map((s, i) => ({ title: s.title, text: s.text, notes: s.notes, shot: shots[i] })) }) });
       const data = await res.json().catch(() => null);
       if (!res.ok || !Array.isArray(data?.say)) throw new Error(data?.message ?? "The script could not be written. Please try again.");
       setScript(data.say); setLanguage(data.language); setStage("edit");
@@ -80,12 +84,15 @@ export const useVideo = () => {
     try {
       const { formats, makeFilm } = await import("@/lib/video/render");
       await formats();
+      const { error: refused } = await beginVideo(run.current);
+      if (refused) throw new Error(refused);
+      signal.throwIfAborted();
       let clips: (Clip | null)[] = script.map(() => null);
       if (options.voice !== "none" && how !== "silent" && script.some((t) => t.trim())) {
         const step = (label: string, part: number) => setProgress({ label, part: part * 0.35 });
         step("Recording the voice", 0.05);
         try {
-          clips = how === "here" ? await narrateHere(script, options.voice, step, signal) : await narrate(script, options.voice, (d, n) => step("Recording the voice", n ? 0.05 + 0.95 * (d / n) : 1), signal);
+          clips = how === "here" ? await narrateHere(script, options.voice, step, signal) : await narrate(script, options.voice, (d, n) => step("Recording the voice", n ? 0.05 + 0.95 * (d / n) : 1), signal, run.current);
         } catch (e) { if (e instanceof VoiceLimit) setLimited(true); throw e; }
       }
       const result = await makeFilm({ slides: deck.subject.slides, theme: deck.subject.theme, say: script.map((t) => t.trim()), read: deck.info.map((s) => s.text), clips, options: { ...options, subtitles: options.subtitles && script.some((t) => t.trim()) }, ownMusic: ownMusic?.sound },

@@ -1,7 +1,8 @@
 import "server-only";
 import { client } from "@/lib/prisma";
 import { rightsFor, type Account } from "@/lib/access";
-import type { Rights } from "@/lib/access-rules";
+import { TRY_FEATURES, type Rights } from "@/lib/access-rules";
+import { usedTries } from "@/lib/tries";
 import { NOTHING_USED, type Counted, type Plan } from "@/lib/plan";
 
 /** Presentations made before counting began, including those in the trash. */
@@ -9,12 +10,14 @@ const existing = (userId: string) => client.project.count({ where: { userId } })
 const COUNTED: Counted[] = ["created", "outlines", "generations", "aiEdits"];
 
 export const planOf = async (user: Account, rights?: Rights): Promise<Plan> => {
-  const { premium, features, limits } = rights ?? (await rightsFor(user));
+  const { premium, features, limits, tries: allowed } = rights ?? (await rightsFor(user));
+  const gone = TRY_FEATURES.some((t) => allowed[t]) ? await usedTries(user.id).catch(() => [...TRY_FEATURES]) : [];
+  const tries = Object.fromEntries(TRY_FEATURES.map((t) => [t, allowed[t] && !gone.includes(t)])) as Plan["tries"];
   // Without any limit there is nothing to count.
-  if (COUNTED.every((c) => limits[c] === null)) return { premium, features, limits, used: NOTHING_USED };
+  if (COUNTED.every((c) => limits[c] === null)) return { premium, features, limits, tries, used: NOTHING_USED };
   const row = await client.usage.findUnique({ where: { userId: user.id } });
   const used = row ? { created: row.created, outlines: row.outlines, generations: row.generations, aiEdits: row.aiEdits } : { ...NOTHING_USED, created: await existing(user.id) };
-  return { premium, features, limits, used };
+  return { premium, features, limits, tries, used };
 };
 
 /**

@@ -8,7 +8,7 @@ import type { JsonValue } from "@prisma/client/runtime/library";
 /** The slides of one of the user's own presentations, for the Critic, the Rehearsal Coach and the Video Maker. */
 export const deckForCritic = async (id: string): Promise<{ title?: string; themeName?: string | null; slides?: JsonValue; error?: string }> => {
   try {
-    const who = await criticAccount({ feature: ["critic", "rehearsal", "video"], locked: "This tool is part of Premium." });
+    const who = await criticAccount({ anyPlan: true });
     if (!who.account) return { error: who.refused };
     const p = await client.project.findFirst({ where: { id: String(id), userId: who.account.id, isDeleted: false }, select: { title: true, themeName: true, slides: true } });
     return p ? { title: p.title, themeName: p.themeName, slides: p.slides } : { error: "This presentation was not found." };

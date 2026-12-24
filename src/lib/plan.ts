@@ -1,4 +1,4 @@
-import { FREE_LIMITS, PREMIUM_LIMITS, type Feature, type Limits } from "./access-rules";
+import { FREE_LIMITS, PREMIUM_LIMITS, type Feature, type Limits, type TryFeature } from "./access-rules";
 
 /** What the free plan includes. The numbers are in access-rules.ts, which the admin website shares. */
 export const FREE = {
@@ -23,7 +23,7 @@ export const PREMIUM_PICTURES = PREMIUM_LIMITS.pictures!;
 /** The things that are counted. */
 export type Counted = "created" | "outlines" | "generations" | "aiEdits";
 /** What this user may do. Usually what the plan says, unless the admin decided otherwise. */
-export type Plan = { premium: boolean; used: Record<Counted, number>; features: Record<Feature, boolean>; limits: Limits };
+export type Plan = { premium: boolean; used: Record<Counted, number>; features: Record<Feature, boolean>; limits: Limits; /** One free try is still left. */ tries: Record<TryFeature, boolean> };
 
 export const NOTHING_USED: Record<Counted, number> = { created: 0, outlines: 0, generations: 0, aiEdits: 0 };
 export const left = (plan: Plan, what: Counted) => { const limit = plan.limits[what]; return limit === null ? Infinity : Math.max(0, limit - plan.used[what]); };

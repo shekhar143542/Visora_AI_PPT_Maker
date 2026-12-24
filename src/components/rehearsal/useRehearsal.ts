@@ -44,6 +44,8 @@ export const useRehearsal = () => {
   const stop = useRef(new AbortController());
   /** Kept until a new rehearsal starts, so a busy AI never costs the speaker their work. */
   const kept = useRef<{ rec: Recording; sound: Sound; heard: Map<string, { text: string; language: string }> } | null>(null);
+  /** The same for every attempt to judge one recording, so a retry does not use up a second free try. */
+  const run = useRef("");
   const closeMic = () => { recorder.current?.close(); recorder.current = null; };
   useEffect(() => () => { stop.current.abort(); closeMic(); }, []);
 
@@ -87,7 +89,7 @@ export const useRehearsal = () => {
       await Promise.all(Array.from({ length: 3 }, async () => {
         for (let j = queue.shift(); j; j = queue.shift()) {
           const voiced = voicedFrames(j.pcm).reduce((a, b) => a + b, 0) / 50;
-          heard.set(j.id, voiced < 0.4 ? { text: "", language: "" } : await send(`/api/rehearsal/listen?voiced=${voiced.toFixed(1)}`, { body: toWav(j.pcm), headers: { "Content-Type": "audio/wav" } }, signal));
+          heard.set(j.id, voiced < 0.4 ? { text: "", language: "" } : await send(`/api/rehearsal/listen?voiced=${voiced.toFixed(1)}`, { body: toWav(j.pcm), headers: { "Content-Type": "audio/wav", "x-run": run.current } }, signal));
           show();
         }
       }));
@@ -96,7 +98,7 @@ export const useRehearsal = () => {
       const language = [...spoken].sort((a, b) => b[1] - a[1])[0]?.[0] || "en";
       const slides = buildSlides(sound, take.info, said, language);
       if (!slides.some((s) => s.words)) throw new Error("No words could be heard in this recording. Check your microphone and try again.");
-      const coach = await send<Coach>("/api/rehearsal/coach", { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: take.subject.title, total: take.info.length, slides: slides.map((s) => ({ n: s.n, title: s.title, text: s.text, said: s.transcript })) }) }, signal);
+      const coach = await send<Coach>("/api/rehearsal/coach", { headers: { "Content-Type": "application/json", "x-run": run.current }, body: JSON.stringify({ title: take.subject.title, total: take.info.length, slides: slides.map((s) => ({ n: s.n, title: s.title, text: s.text, said: s.transcript })) }) }, signal);
       const r = buildReport(sound, slides, coach, language, take.info.length, target ? target * 60 : undefined);
       const before = readPast(take.subject.title);
       setPast(before);
@@ -115,6 +117,7 @@ export const useRehearsal = () => {
     const sound = measure(rec);
     if (sound.voiced < 3) { setError(rec.pcm.length < RATE * 5 ? "This rehearsal was too short to judge. Speak for at least a few sentences." : "Your microphone recorded almost nothing. Check that the right microphone is chosen and not muted, then try again."); setStage("ready"); return; }
     kept.current = { rec, sound, heard: new Map() };
+    run.current = crypto.randomUUID();
     analyse();
   };
   const cancel = () => { recorder.current?.finish(); closeMic(); setStage("ready"); };

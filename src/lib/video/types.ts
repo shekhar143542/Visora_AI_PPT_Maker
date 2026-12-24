@@ -1,4 +1,4 @@
-export const VIDEO_LOCKED = "The Video Maker is part of Premium. It turns your slides into a narrated video with subtitles and music.";
+export const VIDEO_LOCKED = "The Video Maker is part of Premium. The Free plan includes one video.";
 
 /** The narration comes as 24 kHz mono sound. */
 export const VOICE_RATE = 24_000;

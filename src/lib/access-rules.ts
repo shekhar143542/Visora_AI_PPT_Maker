@@ -11,6 +11,9 @@ export const FEATURES = [
   { id: "images", name: "Single AI pictures", text: "Create a picture in the editor" },
 ] as const;
 export type Feature = (typeof FEATURES)[number]["id"];
+/** Free users may use these once. */
+export const TRY_FEATURES = ["rehearsal", "video"] as const;
+export type TryFeature = (typeof TRY_FEATURES)[number];
 
 export const LIMITS = [
   { id: "created", name: "Presentations", counted: true, max: 100_000 },
@@ -31,7 +34,7 @@ export const PREMIUM_LIMITS: Limits = { created: null, outlines: null, generatio
 export type Global = Partial<Record<Feature, "off" | "everyone">>;
 /** For one user. Missing: as the plan says. */
 export interface Rule { premiumUntil: Date | null; paused: boolean; features: Partial<Record<Feature, boolean>>; limits: Partial<Record<Limit, number>> }
-export interface Rights { premium: boolean; paused: boolean; features: Record<Feature, boolean>; limits: Limits }
+export interface Rights { premium: boolean; paused: boolean; features: Record<Feature, boolean>; limits: Limits; /** Not open, but one free try is allowed. A feature the admin blocked or switched off has none. */ tries: Record<TryFeature, boolean> }
 
 const object = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v)) : {});
 /** Whatever is in the database, only known names and sensible values are used. */
@@ -45,5 +48,6 @@ export const isPremium = (subscription: boolean | null | undefined, until: Date 
 export const rightsOf = (subscription: boolean | null | undefined, rule: Rule | null, all: Global, now = new Date()): Rights => {
   const paused = !!rule?.paused, premium = isPremium(subscription, rule?.premiumUntil, now);
   const features = Object.fromEntries(FEATURES.map(({ id }) => [id, !paused && all[id] !== "off" && (rule?.features[id] ?? (all[id] === "everyone" || premium))])) as Rights["features"];
-  return { premium, paused, features, limits: { ...(premium ? PREMIUM_LIMITS : FREE_LIMITS), ...rule?.limits } };
+  const tries = Object.fromEntries(TRY_FEATURES.map((id) => [id, !paused && !features[id] && all[id] !== "off" && rule?.features[id] === undefined])) as Rights["tries"];
+  return { premium, paused, features, tries, limits: { ...(premium ? PREMIUM_LIMITS : FREE_LIMITS), ...rule?.limits } };
 };
