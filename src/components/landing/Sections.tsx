@@ -14,7 +14,7 @@ import { EMBER, EMBER_MONTHS, EMBER_VALUES, orders } from "./ember";
 import css from "./landing.module.css";
 
 /** Real slides are heavy to draw, so they wait until they are about to be seen. */
-const Slide: React.FC<{ slide: DeckSlide; theme: Theme; className?: string }> = ({ slide, theme, className }) => {
+export const Slide: React.FC<{ slide: DeckSlide; theme: Theme; className?: string }> = ({ slide, theme, className }) => {
   const ref = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
   useEffect(() => {

@@ -6,6 +6,7 @@ import { Download, PenLine, Sparkles } from "lucide-react";
 import { FREE, PREMIUM_SLIDES } from "@/lib/plan";
 import { TEMPLATES } from "@/lib/templates/catalog";
 import { cn } from "@/lib/utils";
+import { CriticDemo } from "./CriticDemo";
 import { EndSlide, Numbers, TemplateWall, Themes } from "./Sections";
 import { Tour } from "./Tour";
 import { Waves } from "./Waves";
@@ -36,7 +37,7 @@ export const Landing: React.FC = () => (
     <header className={css.nav}>
       <div className={css.wrap}>
         <Link href="/" className={css.brand}><Image src="/landing/logo.webp" alt="" width={34} height={34} priority />Visora</Link>
-        <nav className={css.links} aria-label="Main"><a href="#tour">How it works</a><a href="#themes">Themes</a><a href="#templates">Templates</a><a href="#pricing">Pricing</a></nav>
+        <nav className={css.links} aria-label="Main"><a href="#tour">How it works</a><a href="#critic">AI Critic</a><a href="#themes">Themes</a><a href="#templates">Templates</a><a href="#pricing">Pricing</a></nav>
         <div className={css.right}><SignedOut><Link href="/sign-in" className={css.quiet}>Sign in</Link></SignedOut><Start short className={css.small} /></div>
       </div>
     </header>
@@ -61,6 +62,7 @@ export const Landing: React.FC = () => (
         </div>
       </section>
 
+      <CriticDemo />
       <Themes />
       <Numbers />
 
