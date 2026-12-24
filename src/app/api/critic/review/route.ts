@@ -1,3 +1,4 @@
+import { remember } from "@/lib/access";
 import { aiErrorMessage } from "@/lib/deck/ai";
 import { criticAccount, safeShot } from "@/lib/critic/access";
 import { reviewFlow, reviewSlide } from "@/lib/critic/ai";
@@ -18,6 +19,8 @@ export async function POST(request: Request) {
   const deck = clip(b.deck, 200);
   try {
     if (b.kind === "flow") {
+      // Every review asks for this once.
+      await remember(who.account.id, "critic");
       const slides = rows(b.slides, 180).map((s) => ({ id: clip(s?.id, 80), n: Math.floor(num(s?.n)), text: clip(s?.text, 320) }));
       return slides.length ? Response.json(await reviewFlow(deck, slides, safeShot(b.sheet))) : Response.json({ findings: [] });
     }

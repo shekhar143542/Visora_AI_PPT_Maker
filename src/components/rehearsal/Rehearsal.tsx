@@ -26,7 +26,7 @@ export const Rehearsal: React.FC<{ mine: Mine[] }> = ({ mine }) => {
   const [mic, setMic] = useState<"off" | "asking" | "on">("off");
   const [level, setLevel] = useState(0);
   const [heard, setHeard] = useState(false);
-  const guard = (go: () => void) => (plan.premium ? go() : plan.upgrade(REHEARSAL_LOCKED));
+  const guard = (go: () => void) => (plan.can("rehearsal") ? go() : plan.upgrade(REHEARSAL_LOCKED));
   const { recorder, stage, take } = c;
 
   useEffect(() => { if (stage !== "ready" && stage !== "live") { setMic("off"); setHeard(false); } if (stage === "ready" && !recorder.current) { setMic("off"); setHeard(false); } }, [stage, recorder]);

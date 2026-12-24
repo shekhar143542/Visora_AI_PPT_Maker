@@ -8,7 +8,7 @@ const clip = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, ma
 
 /** Writes what the voice says on every slide. */
 export async function POST(request: Request) {
-  const who = await criticAccount({ locked: VIDEO_LOCKED });
+  const who = await criticAccount({ locked: VIDEO_LOCKED, feature: ["video"] });
   if (!who.account) return Response.json({ message: who.refused }, { status: who.status });
   const b = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const slides = (Array.isArray(b?.slides) ? (b.slides as Record<string, unknown>[]) : []).slice(0, MAX_SLIDES).map((s, i) => ({

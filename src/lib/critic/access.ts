@@ -1,18 +1,23 @@
 import "server-only";
 import { currentUser } from "@clerk/nextjs/server";
 import { client } from "@/lib/prisma";
+import { PAUSED, rightsFor, SWITCHED_OFF } from "@/lib/access";
+import type { Feature } from "@/lib/access-rules";
 
 export const CRITIC_LOCKED = "The AI Presentation Critic is part of Premium.";
 
 type Access = { account: { id: string }; refused?: undefined; status?: undefined } | { account?: undefined; refused: string; status: 401 | 403 | 503 };
 
-/** The signed-in account, if it has Premium. Every AI call of the Critic asks this first. */
-export const criticAccount = async ({ anyPlan = false, locked = CRITIC_LOCKED } = {}): Promise<Access> => {
+/** The signed-in account, if it may use one of these features. Every AI call of the Premium tools asks this first. */
+export const criticAccount = async ({ anyPlan = false, locked = CRITIC_LOCKED, feature = ["critic"] }: { anyPlan?: boolean; locked?: string; feature?: Feature[] } = {}): Promise<Access> => {
   try {
     const user = await currentUser();
     const account = user && (await client.user.findUnique({ where: { clerkId: user.id }, select: { id: true, subscription: true } }));
     if (!account) return { refused: "Please sign in again.", status: 401 };
-    return account.subscription || anyPlan ? { account } : { refused: locked, status: 403 };
+    const rights = await rightsFor(account);
+    if (rights.paused) return { refused: PAUSED, status: 403 };
+    if (anyPlan || feature.some((f) => rights.features[f])) return { account };
+    return { refused: rights.premium ? SWITCHED_OFF : locked, status: 403 };
   } catch (e) {
     console.error("🔴 Critic could not check the account", e);
     return { refused: "Your account could not be checked. Please try again in a moment.", status: 503 };

@@ -6,7 +6,7 @@ export const maxDuration = 130;
 
 /** Writes down what was said on one slide. The sound is passed on to Gemini and not kept. */
 export async function POST(request: Request) {
-  const who = await criticAccount({ locked: REHEARSAL_LOCKED });
+  const who = await criticAccount({ locked: REHEARSAL_LOCKED, feature: ["rehearsal"] });
   if (!who.account) return Response.json({ message: who.refused }, { status: who.status });
   const wav = Buffer.from(await request.arrayBuffer());
   if (wav.length < 2000 || wav.length > 4_300_000 || wav.toString("latin1", 0, 4) !== "RIFF" || wav.toString("latin1", 8, 12) !== "WAVE") return Response.json({ message: "This recording cannot be read." }, { status: 400 });

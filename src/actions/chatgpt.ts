@@ -4,7 +4,8 @@ import { client } from '@/lib/prisma'
 import { currentUser } from '@clerk/nextjs/server'
 import OpenAI from 'openai'
 import { aiErrorMessage, createImage } from '@/lib/deck/ai'
-import { FREE, LIMIT_MESSAGE, PREMIUM_SLIDES } from '@/lib/plan'
+import { remember, rightsFor, SWITCHED_OFF } from '@/lib/access'
+import { LIMIT_MESSAGE } from '@/lib/plan'
 import { giveBack, take } from '@/lib/usage'
 
 const account = async () => {
@@ -16,7 +17,7 @@ export const generateCreativePrompt = async (userPrompt: string, requested: numb
     const user = await account()
     if (!user) return { status: 401, error: 'Please sign in again.' }
     if (typeof userPrompt !== 'string' || !userPrompt.trim()) return { status: 400, error: 'Describe your presentation first.' }
-    const slideCount = Math.max(1, Math.min(user.subscription ? PREMIUM_SLIDES : FREE.slides, Math.floor(Number(requested)) || 6))
+    const slideCount = Math.max(1, Math.min((await rightsFor(user)).limits.slides ?? 30, Math.floor(Number(requested)) || 6))
     if (!(await take(user, 'outlines'))) return { status: 403, error: LIMIT_MESSAGE.outlines }
 
     const openai = new OpenAI({
@@ -67,6 +68,7 @@ export const generateCreativePrompt = async (userPrompt: string, requested: numb
                 // Remove markdown code blocks if present
                 const cleanedContent = responseContent.replace(/```json|```/g, '').trim()
                 const jsonResponse = JSON.parse(cleanedContent)
+                await remember(user.id, 'outline')
                 return { status: 200, data: jsonResponse }
             } catch (error) {
                 await giveBack(user, 'outlines')
@@ -87,9 +89,14 @@ export const generateCreativePrompt = async (userPrompt: string, requested: numb
 /** One picture for the editor's image dialog. */
 export const generateSlideImage = async (prompt: string): Promise<{ status: number; data?: string; error?: string }> => {
     if (!prompt?.trim()) return { status: 400, error: 'Describe the image first.' }
-    if (!(await account())?.subscription) return { status: 403, error: 'Creating images with AI is part of Premium.' }
     try {
-        return { status: 200, data: await createImage(prompt) }
+        const user = await account()
+        if (!user) return { status: 401, error: 'Please sign in again.' }
+        const rights = await rightsFor(user)
+        if (!rights.features.images) return { status: 403, error: rights.premium ? SWITCHED_OFF : 'Creating images with AI is part of Premium.' }
+        const data = await createImage(prompt)
+        await remember(user.id, 'image')
+        return { status: 200, data }
     } catch (error) {
         console.error('🔴 ERROR', error)
         return { status: 500, error: aiErrorMessage(error) }

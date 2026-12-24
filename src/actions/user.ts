@@ -2,6 +2,7 @@
 
 import {client} from "@/lib/prisma"
 import { currentUser } from "@clerk/nextjs/server"
+import { rightsFor } from "@/lib/access"
 import { planOf } from "@/lib/usage"
 
 export const onAuthenticateUser = async () => {
@@ -27,6 +28,8 @@ export const onAuthenticateUser = async () => {
         })
 
         if(userExists){
+            // Paused by the admin: signed in, but nothing can be opened or changed.
+            if ((await rightsFor(userExists)).paused) return {status: 423}
             return {
                 status: 200,
                 user: userExists,

@@ -38,7 +38,7 @@ export const VideoMaker: React.FC<{ mine: Mine[] }> = ({ mine }) => {
   const [length, setLength] = useState<Length>("normal");
   const [again, setAgain] = useState(false);
   const [playing, setPlaying] = useState("");
-  const guard = (go: () => void) => (plan.premium ? go() : plan.upgrade(VIDEO_LOCKED));
+  const guard = (go: () => void) => (plan.can("video") ? go() : plan.upgrade(VIDEO_LOCKED));
   const { stage, deck, script, options, setOptions } = c;
   const seconds = useMemo(() => { if (!deck || stage !== "edit") return 0; const shots = timing({ say: script, read: deck.info.map((s) => s.text), clips: script.map(() => null) }); const l = shots[shots.length - 1]; return l.at + l.length; }, [deck, script, stage]);
 

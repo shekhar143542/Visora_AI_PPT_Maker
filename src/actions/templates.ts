@@ -5,6 +5,7 @@ import { onAuthenticateUser } from "./user";
 import { aiErrorMessage, personaliseSpecs } from "@/lib/deck/ai";
 import { buildSlide } from "@/lib/deck/layouts";
 import { allThemes } from "@/lib/deck/themes";
+import { rightsFor, SWITCHED_OFF } from "@/lib/access";
 import { isFreeTemplate, LIMIT_MESSAGE } from "@/lib/plan";
 import { freshDeck, templateById } from "@/lib/templates";
 import { giveBack, take } from "@/lib/usage";
@@ -19,10 +20,9 @@ export const createFromTemplate = async (templateId: string, themeName: string, 
     if (!template) return { error: "This template no longer exists." };
     const theme = allThemes.some((t) => t.name === themeName) ? themeName : template.themes[0];
     const about = topic?.trim().slice(0, 1500);
-    if (!user.subscription) {
-      if (!isFreeTemplate(template.id)) return { error: "This template is part of Premium." };
-      if (about) return { error: "Personalising templates with AI is part of Premium." };
-    }
+    const { features, premium } = await rightsFor(user);
+    if (!features.templates && !isFreeTemplate(template.id)) return { error: premium ? SWITCHED_OFF : "This template is part of Premium." };
+    if (about && !features.personalise) return { error: premium ? SWITCHED_OFF : "Personalising templates with AI is part of Premium." };
     if (!(await take(user, "created"))) return { error: LIMIT_MESSAGE.created };
     undo = () => giveBack(user, "created");
     const specs = about ? await personaliseSpecs(template.slides, template.name, about) : null;

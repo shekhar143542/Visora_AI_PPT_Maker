@@ -60,7 +60,8 @@ export const Marketplace: React.FC = () => {
   const [cat, setCat] = useState<Filter>("All");
   const [mood, setMood] = useState<"any" | "light" | "dark">("any");
   const saved = useSavedTemplates((s) => s.ids);
-  const { premium, canUseTemplate } = usePlan();
+  const { can, canUseTemplate } = usePlan();
+  const premium = can("templates");
   const chips: Filter[] = ["All", ...(premium ? [] : ["Free" as const]), ...CATEGORIES, "Saved"];
   useEffect(() => { useSavedTemplates.persist.rehydrate(); }, []);
 

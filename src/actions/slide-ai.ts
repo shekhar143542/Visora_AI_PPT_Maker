@@ -4,6 +4,7 @@ import { currentUser } from "@clerk/nextjs/server";
 import { client } from "@/lib/prisma";
 import { aiErrorMessage, editSlideSpec, illustrate, rewriteTexts, writeOneSlide } from "@/lib/deck/ai";
 import type { SlideSpec } from "@/lib/deck/spec";
+import { remember } from "@/lib/access";
 import { LIMIT_MESSAGE } from "@/lib/plan";
 import { giveBack, take } from "@/lib/usage";
 
@@ -18,7 +19,9 @@ const run = async <T>(job: () => Promise<T>): Promise<Result<T>> => {
     if (!account) return { error: "Please sign in again." };
     if (!(await take(account, "aiEdits"))) return { error: LIMIT_MESSAGE.aiEdits };
     undo = () => giveBack(account, "aiEdits");
-    return { data: JSON.parse(JSON.stringify(await job())) as T };
+    const data = JSON.parse(JSON.stringify(await job())) as T;
+    await remember(account.id, "edit");
+    return { data };
   } catch (e) {
     await undo();
     console.error("🔴 AI edit failed", e);

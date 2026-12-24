@@ -31,7 +31,7 @@ const Start: React.FC<{ mine: Mine[]; shared: SharedItem[]; error: string; onFil
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const [all, setAll] = useState(false);
-  const guard = (go: () => void) => (plan.premium ? go() : plan.upgrade(LOCKED));
+  const guard = (go: () => void) => (plan.can("critic") ? go() : plan.upgrade(LOCKED));
   return (
     <div className="space-y-8">
       <section className="grid overflow-hidden rounded-3xl bg-[#0b1024] text-white shadow-xl shadow-blue-950/20 ring-1 ring-white/10 lg:grid-cols-[1.05fr_1fr]">

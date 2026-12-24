@@ -3,7 +3,8 @@
 import { client } from "@/lib/prisma";
 import { onAuthenticateUser } from "./user"
 import { OutlineCard } from "@/lib/types";
-import { FREE, LIMIT_MESSAGE } from "@/lib/plan";
+import { rightsFor } from "@/lib/access";
+import { LIMIT_MESSAGE } from "@/lib/plan";
 import { giveBack, take } from "@/lib/usage";
 
 export const getAllProjects = async () => {
@@ -219,8 +220,9 @@ export const createProject = async (
         }
         
         const { user } = checkUser;
-        if (!user.subscription && options?.source !== 'imported' && outlines.length > FREE.slides) {
-            return { status: 403, message: `The free plan makes up to ${FREE.slides} slides. Remove some, or upgrade to Premium.` }
+        const most = (await rightsFor(user)).limits.slides ?? Infinity
+        if (options?.source !== 'imported' && outlines.length > most) {
+            return { status: 403, message: `Your plan makes up to ${most} slides at a time. Please remove some.` }
         }
         if (!(await take(user, 'created'))) return { status: 403, message: LIMIT_MESSAGE.created }
 

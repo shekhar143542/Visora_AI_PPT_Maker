@@ -1,3 +1,4 @@
+import { remember } from "@/lib/access";
 import { criticAccount } from "@/lib/critic/access";
 import { coach, GeminiError } from "@/lib/rehearsal/gemini";
 import { REHEARSAL_LOCKED } from "@/lib/rehearsal/locked";
@@ -7,12 +8,13 @@ const clip = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, ma
 
 /** Judges what was said against what is on the slides. */
 export async function POST(request: Request) {
-  const who = await criticAccount({ locked: REHEARSAL_LOCKED });
+  const who = await criticAccount({ locked: REHEARSAL_LOCKED, feature: ["rehearsal"] });
   if (!who.account) return Response.json({ message: who.refused }, { status: who.status });
   const b = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const slides = (Array.isArray(b?.slides) ? (b.slides as Record<string, unknown>[]) : []).slice(0, 60).map((s) => ({ n: Math.max(1, Math.floor(Number(s?.n)) || 1), title: clip(s?.title, 200), text: clip(s?.text, 2500), said: clip(s?.said, 12_000) }));
   if (!slides.some((s) => s.said.trim())) return Response.json({ message: "There is no speech to judge." }, { status: 400 });
   try {
+    await remember(who.account.id, "rehearsal");
     return Response.json(await coach({ title: clip(b?.title, 200), total: Math.max(slides.length, Math.floor(Number(b?.total)) || 0), slides }));
   } catch (e) {
     const known = e instanceof GeminiError;

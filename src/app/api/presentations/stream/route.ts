@@ -6,7 +6,8 @@ import type { SlideSpec } from "@/lib/deck/spec";
 import { completeSpec, picturesOf } from "@/lib/live/draft";
 import { readSlides } from "@/lib/live/partial";
 import type { LiveEvent } from "@/lib/live/protocol";
-import { FREE, LIMIT_MESSAGE } from "@/lib/plan";
+import { PAUSED, remember, rightsFor } from "@/lib/access";
+import { LIMIT_MESSAGE } from "@/lib/plan";
 import { giveBack, take } from "@/lib/usage";
 
 export const runtime = "nodejs";
@@ -28,9 +29,12 @@ export async function POST(request: Request) {
   if (!outlines.length) return refuse(400, "This presentation has no outline yet.");
   // Never write over slides that already exist.
   if (Array.isArray(project.slides) && project.slides.length) return refuse(409, "This presentation already has slides.");
-  const free = !account.subscription;
-  if (free && outlines.length > FREE.slides) return refuse(403, `The free plan makes up to ${FREE.slides} slides. Upgrade to Premium for longer presentations.`);
+  const rights = await rightsFor(account);
+  if (rights.paused) return refuse(403, PAUSED);
+  const most = rights.limits.slides ?? 30, mostPictures = rights.limits.pictures ?? MAX_IMAGES;
+  if (outlines.length > most) return refuse(403, `Your plan makes up to ${most} slides at a time. Please use a shorter outline.`);
   if (!(await take(account, "generations"))) return refuse(403, LIMIT_MESSAGE.generations);
+  await remember(account.id, "deck");
 
   const stop = new AbortController();
   const encoder = new TextEncoder();
@@ -44,7 +48,8 @@ export async function POST(request: Request) {
       const specs: SlideSpec[] = [];
       const ids = outlines.map(() => crypto.randomUUID());
       const pictures: Promise<void>[] = [];
-      let budget = free ? FREE.pictures : MAX_IMAGES + 2;
+      // The AI sometimes asks for one or two more than it was told.
+      let budget = mostPictures < MAX_IMAGES ? mostPictures : MAX_IMAGES + 2;
       const deck = () => JSON.parse(JSON.stringify(specs.map((s, i) => ({ ...buildSlide(s, i), id: ids[i] }))));
 
       // One save at a time, always with the newest state. Nothing is saved after the user has left.
@@ -77,7 +82,7 @@ export async function POST(request: Request) {
 
       try {
         let text = "";
-        for await (const d of streamSlides(project.title, outlines, stop.signal, free ? FREE.pictures : MAX_IMAGES)) {
+        for await (const d of streamSlides(project.title, outlines, stop.signal, Math.min(mostPictures, MAX_IMAGES))) {
           text += d;
           send({ t: "text", d });
           // A slide can only have ended where an object closes.

@@ -13,7 +13,8 @@ import { cn } from "@/lib/utils";
 
 export const TemplateCard: React.FC<{ template: Template; className?: string }> = ({ template: t, className }) => {
   const [active, setActive] = useState(false);
-  const { premium, canUseTemplate } = usePlan();
+  const { can, canUseTemplate } = usePlan();
+  const premium = can("templates");
   const open = canUseTemplate(t.id);
   const saved = useSavedTemplates((s) => s.ids.includes(t.id));
   const toggle = useSavedTemplates((s) => s.toggle);

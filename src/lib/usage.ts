@@ -1,17 +1,20 @@
 import "server-only";
 import { client } from "@/lib/prisma";
-import { FREE, NOTHING_USED, type Counted, type Plan } from "@/lib/plan";
-
-type Account = { id: string; subscription: boolean | null };
+import { rightsFor, type Account } from "@/lib/access";
+import type { Rights } from "@/lib/access-rules";
+import { NOTHING_USED, type Counted, type Plan } from "@/lib/plan";
 
 /** Presentations made before counting began, including those in the trash. */
 const existing = (userId: string) => client.project.count({ where: { userId } });
+const COUNTED: Counted[] = ["created", "outlines", "generations", "aiEdits"];
 
-export const planOf = async (user: Account): Promise<Plan> => {
-  if (user.subscription) return { premium: true, used: NOTHING_USED };
+export const planOf = async (user: Account, rights?: Rights): Promise<Plan> => {
+  const { premium, features, limits } = rights ?? (await rightsFor(user));
+  // Without any limit there is nothing to count.
+  if (COUNTED.every((c) => limits[c] === null)) return { premium, features, limits, used: NOTHING_USED };
   const row = await client.usage.findUnique({ where: { userId: user.id } });
-  if (!row) return { premium: false, used: { ...NOTHING_USED, created: await existing(user.id) } };
-  return { premium: false, used: { created: row.created, outlines: row.outlines, generations: row.generations, aiEdits: row.aiEdits } };
+  const used = row ? { created: row.created, outlines: row.outlines, generations: row.generations, aiEdits: row.aiEdits } : { ...NOTHING_USED, created: await existing(user.id) };
+  return { premium, features, limits, used };
 };
 
 /**
@@ -19,15 +22,20 @@ export const planOf = async (user: Account): Promise<Plan> => {
  * The database checks and counts in one step, so two requests at once cannot both take the last one.
  */
 export const take = async (user: Account, what: Counted): Promise<boolean> => {
-  if (user.subscription) return true;
+  const { paused, limits } = await rightsFor(user);
+  if (paused) return false;
+  const limit = limits[what];
+  if (limit === null) return true;
   if (!(await client.usage.findUnique({ where: { userId: user.id }, select: { userId: true } })))
     await client.usage.createMany({ data: [{ userId: user.id, created: await existing(user.id) }], skipDuplicates: true });
-  const { count } = await client.usage.updateMany({ where: { userId: user.id, [what]: { lt: FREE[what] } }, data: { [what]: { increment: 1 } } });
+  const { count } = await client.usage.updateMany({ where: { userId: user.id, [what]: { lt: limit } }, data: { [what]: { increment: 1 } } });
   return count === 1;
 };
 
 /** The work failed, so it should not count. */
 export const giveBack = async (user: Account, what: Counted) => {
-  if (user.subscription) return;
-  await client.usage.updateMany({ where: { userId: user.id, [what]: { gt: 0 } }, data: { [what]: { decrement: 1 } } }).catch((e) => console.error("Could not give back usage", e));
+  try {
+    if ((await rightsFor(user)).limits[what] === null) return;
+    await client.usage.updateMany({ where: { userId: user.id, [what]: { gt: 0 } }, data: { [what]: { decrement: 1 } } });
+  } catch (e) { console.error("Could not give back usage", e); }
 };

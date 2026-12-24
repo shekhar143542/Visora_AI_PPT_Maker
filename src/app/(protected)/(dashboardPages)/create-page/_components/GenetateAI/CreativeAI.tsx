@@ -20,7 +20,6 @@ import { v4 as uuid } from "uuid";
 import { createProject } from "@/actions/project";
 import { useSlideStore } from "@/store/useSlideStore";
 import { usePlan } from "@/components/plan/PlanProvider";
-import { FREE, PREMIUM_SLIDES } from "@/lib/plan";
 
 
 type Props = {
@@ -31,7 +30,7 @@ const CreativeAI = ({onBack}:Props) => {
 
     const router = useRouter();
     const plan = usePlan();
-    const maxCards = plan.premium ? PREMIUM_SLIDES : FREE.slides;
+    const maxCards = plan.limits.slides ?? 30;
     // const [currentAiPrompt, setCurrentAiPrompt] = useState('');
     const {
         currentAiPrompt,
@@ -270,10 +269,10 @@ const CreativeAI = ({onBack}:Props) => {
             </Button>
         </div>
 
-        {!plan.premium && (
+        {(plan.limits.outlines !== null || plan.limits.created !== null) && (
             <p className="text-center text-sm text-muted-foreground">
-                Free plan: {plan.left("outlines")} of {FREE.outlines} AI outlines and {plan.left("created")} of {FREE.created} presentations left, up to {FREE.slides} slides each.{" "}
-                <button type="button" className="font-medium text-blue-600 dark:text-blue-400" onClick={() => plan.upgrade()}>See Premium</button>
+                {plan.premium ? "Your plan" : "Free plan"}: {[plan.limits.outlines !== null && `${plan.left("outlines")} of ${plan.limits.outlines} AI outlines`, plan.limits.created !== null && `${plan.left("created")} of ${plan.limits.created} presentations`].filter(Boolean).join(" and ")} left, up to {maxCards} slides each.{" "}
+                {!plan.premium && <button type="button" className="font-medium text-blue-600 dark:text-blue-400" onClick={() => plan.upgrade()}>See Premium</button>}
             </p>
         )}
 

@@ -70,7 +70,7 @@ export const Home: React.FC<{ name: string; projects: ProjectItem[] }> = ({ name
 
       <section aria-label="Quick start" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <button type="button" className={tile} onClick={() => start("creative-ai")}>{tileBody(Sparkles, "bg-violet-500/15 text-violet-600 dark:text-violet-400", "Generate with AI", "From an idea to slides")}</button>
-        <Link href="/templates" className={tile}>{tileBody(LayoutTemplate, "bg-blue-500/15 text-blue-600 dark:text-blue-400", "Use a template", plan.premium ? `${TEMPLATES.length} ready-made designs` : `${FREE_COUNT} free, ${TEMPLATES.length} in Premium`)}</Link>
+        <Link href="/templates" className={tile}>{tileBody(LayoutTemplate, "bg-blue-500/15 text-blue-600 dark:text-blue-400", "Use a template", plan.can("templates") ? `${TEMPLATES.length} ready-made designs` : `${FREE_COUNT} free, ${TEMPLATES.length} in Premium`)}</Link>
         <button type="button" className={tile} onClick={() => start("create-scratch")}>{tileBody(PenLine, "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400", "Write your outline", "You set the structure")}</button>
         <ImportModal><button type="button" className={tile}>{tileBody(Upload, "bg-amber-500/15 text-amber-600 dark:text-amber-400", "Import a file", "PowerPoint or PDF")}</button></ImportModal>
       </section>
@@ -79,7 +79,7 @@ export const Home: React.FC<{ name: string; projects: ProjectItem[] }> = ({ name
         <div className="mb-4 flex items-end justify-between"><h2 id="tpl-title" className="text-lg font-semibold tracking-tight">Start from a template</h2>
           <Link href="/templates" className="group/all inline-flex items-center gap-1.5 text-sm font-medium text-blue-600 dark:text-blue-400">Browse all<ArrowRight className="h-4 w-4 transition group-hover/all:translate-x-0.5" /></Link></div>
         <div className="-mx-4 flex snap-x gap-5 overflow-x-auto px-4 pb-3 pt-1.5 [scrollbar-width:none] lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0 lg:pb-0">
-          {(plan.premium ? TEMPLATES.filter((t) => t.featured) : TEMPLATES.filter((t) => isFreeTemplate(t.id))).slice(0, 4).map((t) => <TemplateCard key={t.id} template={t} className="w-64 shrink-0 snap-start lg:w-auto" />)}
+          {(plan.can("templates") ? TEMPLATES.filter((t) => t.featured) : TEMPLATES.filter((t) => isFreeTemplate(t.id))).slice(0, 4).map((t) => <TemplateCard key={t.id} template={t} className="w-64 shrink-0 snap-start lg:w-auto" />)}
         </div>
       </section>
 

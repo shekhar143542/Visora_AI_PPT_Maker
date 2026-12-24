@@ -67,3 +67,48 @@ model SharedReport {
 
   @@index([userId, createdAt])
 }
+
+/// What the admin has decided for one user. No row means: exactly what the plan includes. Written by the admin website only.
+model Access {
+  userId       String    @id @db.Uuid
+  /// Premium ends at this moment. Empty: it has no end date. Whether somebody has Premium is User.subscription.
+  premiumUntil DateTime?
+  paused       Boolean   @default(false)
+  /// { "video": true, "critic": false }. A feature that is missing follows the plan.
+  features     Json      @default("{}")
+  /// { "created": 20 }. A limit that is missing follows the plan.
+  limits       Json      @default("{}")
+  note         String    @default("")
+  updatedAt    DateTime  @default(now()) @updatedAt
+}
+
+/// Switches for everybody, such as { key: "features", value: { "video": "off" } }. Written by the admin website only.
+model Setting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @default(now()) @updatedAt
+}
+
+/// One line for every use of an AI tool: who, what and when. Never what was written.
+model Activity {
+  id     String   @id @default(cuid())
+  userId String   @db.Uuid
+  kind   String
+  at     DateTime @default(now())
+
+  @@index([userId, at])
+  @@index([at])
+}
+
+/// Everything the admin has changed.
+model AdminLog {
+  id     String   @id @default(cuid())
+  admin  String
+  userId String?  @db.Uuid
+  action String
+  detail String   @default("")
+  at     DateTime @default(now())
+
+  @@index([at])
+  @@index([userId, at])
+}

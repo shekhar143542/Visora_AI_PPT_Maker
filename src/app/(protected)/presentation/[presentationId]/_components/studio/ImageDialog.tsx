@@ -10,7 +10,8 @@ import { usePlan } from "@/components/plan/PlanProvider";
 import { generateSlideImage } from "@/actions/chatgpt";
 
 export const ImageDialog: React.FC<{ open: boolean; prompt?: string; onClose: () => void; onImage: (src: string, alt: string) => void }> = ({ open, prompt, onClose, onImage }) => {
-  const { premium, upgrade } = usePlan();
+  const { can, upgrade } = usePlan();
+  const premium = can("images");
   const file = useRef<HTMLInputElement>(null);
   const [url, setUrl] = useState("");
   const [idea, setIdea] = useState<string | null>(null);

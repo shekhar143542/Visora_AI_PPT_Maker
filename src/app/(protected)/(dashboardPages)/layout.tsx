@@ -5,12 +5,14 @@ import { getRecentProjects } from "@/actions/project";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import AppSidebar from "@/components/global/app-sidebar";
 import { ConnectionProblem } from "@/components/global/connection-problem";
+import { PAUSED_PAGE } from "@/components/global/paused";
 import UpperInfoBar from "@/components/global/upper-info-bar";
 
 const layout = async ({ children }: { children: React.ReactNode }) => {
   const { user, status } = await onAuthenticateUser();
   if (!user) {
     if (status === 403) redirect("/sign-in");
+    if (status === 423) return <ConnectionProblem {...PAUSED_PAGE} />;
     return <ConnectionProblem />;
   }
   const projects = ((await getRecentProjects()).data ?? []).map(({ id, title }) => ({ id, title }));

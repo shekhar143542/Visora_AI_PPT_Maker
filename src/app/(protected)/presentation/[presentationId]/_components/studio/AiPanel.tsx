@@ -11,7 +11,6 @@ import { readSpec, rebuild } from "@/lib/deck/relayout";
 import { applyTexts, slotsOf } from "@/lib/deck/slots";
 import type { DeckSlide } from "@/lib/deck/types";
 import { usePlan } from "@/components/plan/PlanProvider";
-import { FREE } from "@/lib/plan";
 import { useDeckStore } from "@/store/useDeckStore";
 import { cn } from "@/lib/utils";
 
@@ -39,7 +38,7 @@ export const AiPanel: React.FC<{ title: string }> = ({ title }) => {
     setError("");
     const problem = await job().catch(() => "Something went wrong. Please try again.");
     setBusy("");
-    if (!plan.premium) plan.reload();
+    if (plan.limits.aiEdits !== null) plan.reload();
     if (problem) setError(problem);
     else {
       setOpen(false);
@@ -120,9 +119,9 @@ export const AiPanel: React.FC<{ title: string }> = ({ title }) => {
             <Button className="w-full gap-2" disabled={!idea.trim() || !!busy || none} onClick={create}>{busy === "new" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{busy === "new" ? "Creating your slide…" : "Create slide"}</Button>
           </div>
         )}
-        {!plan.premium && (
-          <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">{none ? "You have used all your free AI edits." : `${plan.left("aiEdits")} of ${FREE.aiEdits} free AI edits left.`}{" "}
-            <button type="button" className="font-medium text-blue-600 dark:text-blue-400" onClick={() => { setOpen(false); plan.upgrade(); }}>See Premium</button></p>
+        {plan.limits.aiEdits !== null && (
+          <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">{none ? "You have used all your AI edits." : `${plan.left("aiEdits")} of ${plan.limits.aiEdits} AI edits left.`}{" "}
+            {!plan.premium && <button type="button" className="font-medium text-blue-600 dark:text-blue-400" onClick={() => { setOpen(false); plan.upgrade(); }}>See Premium</button>}</p>
         )}
         {error && <p role="alert" className="mt-3 text-sm text-red-600 dark:text-red-400">{error}</p>}
       </PopoverContent>

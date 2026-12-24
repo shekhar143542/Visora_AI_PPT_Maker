@@ -14,14 +14,15 @@ import { getPalette } from "@/lib/deck/palette";
 import { featuredThemes, themeByName } from "@/lib/deck/themes";
 import { templateById, templateDeck, TEMPLATES } from "@/lib/templates";
 import { usePlan } from "@/components/plan/PlanProvider";
-import { FREE, LIMIT_MESSAGE } from "@/lib/plan";
+import { LIMIT_MESSAGE } from "@/lib/plan";
 import { useSavedTemplates } from "@/store/useSavedTemplates";
 import { cn } from "@/lib/utils";
 import { TemplateCard } from "./TemplateCard";
 
 export const TemplateDetail: React.FC<{ id: string }> = ({ id }) => {
   const plan = usePlan();
-  const { premium, canCreate } = plan;
+  const { canCreate } = plan;
+  const premium = plan.can("personalise"), counted = plan.limits.created;
   const open = plan.canUseTemplate(id);
   const t = templateById(id)!;
   const deck = templateDeck(t);
@@ -111,7 +112,7 @@ export const TemplateDetail: React.FC<{ id: string }> = ({ id }) => {
               <div className="flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />or let AI fill it in<span className="h-px flex-1 bg-border" /></div>
               <textarea rows={3} maxLength={1500} aria-label="Your topic" value={topic} disabled={!!busy || !premium} onChange={(e) => setTopic(e.target.value)} placeholder={!premium ? "Included in Premium" : "Your topic and any facts or numbers to include"} className="w-full resize-none rounded-xl border bg-background px-3 py-2.5 text-sm outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-blue-500" />
               <Button variant="outline" className="h-10 w-full gap-2 rounded-xl" disabled={!!busy || (premium && !topic.trim())} onClick={() => use("ai")}>{busy === "ai" ? <Loader2 className="h-4 w-4 animate-spin" /> : premium ? <Sparkles className="h-4 w-4 text-violet-500" /> : <Lock className="h-4 w-4" />}{busy === "ai" ? "Writing your slides…" : "Personalise with AI"}</Button>
-              {open && !premium && <p className="text-sm text-muted-foreground">{canCreate ? `Using this counts as 1 of your ${FREE.created} free presentations. You have ${plan.left("created")} left.` : LIMIT_MESSAGE.created}</p>}
+              {open && counted !== null && <p className="text-sm text-muted-foreground">{canCreate ? `Using this counts as 1 of your ${counted} presentations. You have ${plan.left("created")} left.` : LIMIT_MESSAGE.created}</p>}
               {error && <p role="alert" className="flex gap-2 text-sm text-red-600 dark:text-red-400"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</p>}
             </div>
             <p className="text-xs leading-relaxed text-muted-foreground">Names, quotes and numbers in templates are examples. Replace them with your own.</p>
